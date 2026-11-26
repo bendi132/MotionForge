@@ -1,0 +1,190 @@
+export type Vec3 = [number, number, number];
+export type Quat = [number, number, number, number];
+
+/** A bone in rest pose. Coordinates are in model space (before the model transform). */
+export interface BoneData {
+  id: string;
+  name: string;
+  parentId: string | null;
+  head: Vec3;
+  tail: Vec3;
+  /** Skinning: influence radius multiplier. */
+  radius: number;
+  /** Skinning: weight strength multiplier. */
+  strength: number;
+}
+
+/** Pose of one bone, relative to its parent. Rotation pivots about the bone head. */
+export interface BonePose {
+  r: Quat;
+  t: Vec3;
+  s: number;
+}
+export type Pose = Record<string, BonePose>;
+
+export type Ease = 'linear' | 'smooth' | 'easeIn' | 'easeOut' | 'bezier';
+
+export interface Keyframe extends BonePose {
+  id: string;
+  time: number;
+  /** Interpolation used from this key to the next. */
+  ease: Ease;
+  bezier?: [number, number, number, number];
+}
+
+export interface CameraKey {
+  id: string;
+  time: number;
+  position: Vec3;
+  target: Vec3;
+  fov: number;
+  ease: Ease;
+  bezier?: [number, number, number, number];
+}
+
+/** Constant movement of the whole model across the ground (world space). */
+export interface Travel {
+  enabled: boolean;
+  /** World units per second. */
+  speed: number;
+  /** Degrees, 0 = model front direction. */
+  heading: number;
+}
+
+export interface AnimationData {
+  duration: number;
+  loop: boolean;
+  tracks: Record<string, Keyframe[]>;
+  cameraKeys: CameraKey[];
+  travel: Travel;
+}
+
+export type FrontAxis = '+z' | '-z' | '+x' | '-x';
+export const LIMB_SLOTS = ['frontLeft', 'middleLeft', 'rearLeft', 'frontRight', 'middleRight', 'rearRight'] as const;
+export type LimbSlot = (typeof LIMB_SLOTS)[number];
+
+export interface RigData {
+  bones: BoneData[];
+  front: FrontAxis;
+  /** Hip (first) bone of each leg. */
+  legs: Partial<Record<LimbSlot, string>>;
+}
+
+export interface PaintStroke {
+  boneId: string;
+  point: Vec3;
+  radius: number;
+  strength: number;
+}
+
+export interface SkinSettings {
+  mode: 'smooth' | 'rigid';
+  /** Global influence radius multiplier; lower values keep influence local. */
+  falloff: number;
+  /** Number of smoothing passes along the mesh surface. */
+  smoothness: number;
+  paint: PaintStroke[];
+  /** Rigid mode: part index -> bone id. */
+  parts: Record<string, string>;
+  /** Use the weights stored in an imported glTF skin. */
+  useImported: boolean;
+}
+
+export interface MaterialSettings {
+  color: string;
+  roughness: number;
+  metalness: number;
+  opacity: number;
+  emissive: string;
+  emissiveIntensity: number;
+}
+
+export interface ModelTransform {
+  position: Vec3;
+  rotation: Vec3;
+  scale: number;
+  autoGround: boolean;
+}
+
+export interface EnvironmentSettings {
+  preset: string;
+  groundColor: string;
+  skyTop: string;
+  skyBottom: string;
+  scale: number;
+  density: number;
+  roughness: number;
+  fog: number;
+  particles: number;
+  seed: number;
+  groundTexture: string | null;
+  backgroundImage: string | null;
+}
+
+export interface LightingSettings {
+  preset: string;
+  sunColor: string;
+  sunIntensity: number;
+  sunAzimuth: number;
+  sunElevation: number;
+  ambient: number;
+  envIntensity: number;
+  rim: number;
+  point: number;
+  pointColor: string;
+  spot: number;
+  exposure: number;
+  shadows: boolean;
+  shadowSoftness: number;
+}
+
+export interface EffectSettings {
+  ao: boolean;
+  dof: boolean;
+  /** Aperture strength. */
+  aperture: number;
+  bloom: number;
+}
+
+export type CameraMode = 'free' | 'keyframes' | 'track' | 'orbit';
+
+export interface CameraSettings {
+  mode: CameraMode;
+  position: Vec3;
+  target: Vec3;
+  fov: number;
+  /** Degrees per second for the orbit shot. */
+  orbitSpeed: number;
+}
+
+export interface SceneProp {
+  id: string;
+  assetId: string;
+  position: Vec3;
+  rotationY: number;
+  scale: number;
+}
+
+export interface RenderSettings {
+  resolution: '720p' | '1080p' | '1440p' | '4k';
+  fps: 24 | 30 | 60;
+  quality: 'draft' | 'good' | 'high';
+  duration: number;
+  filename: string;
+}
+
+/** Everything that is undoable and saved in a project (model geometry is stored separately). */
+export interface ProjectDoc {
+  rig: RigData;
+  skin: SkinSettings;
+  animation: AnimationData;
+  model: ModelTransform;
+  materials: Record<string, MaterialSettings>;
+  environment: EnvironmentSettings;
+  lighting: LightingSettings;
+  effects: EffectSettings;
+  camera: CameraSettings;
+  props: SceneProp[];
+  savedMaterials: { name: string; settings: MaterialSettings }[];
+  render: RenderSettings;
+}
