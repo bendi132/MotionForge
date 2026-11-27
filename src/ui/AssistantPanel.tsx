@@ -17,10 +17,10 @@ export function AssistantPanel() {
   const [provider, setProvider] = useState<Provider>('gemini');
   const [consent, setConsent] = useState(false);
   const [key, setKey] = useState('');
-  const [model, setModel] = useState('gemini-2.5-flash');
+  const [model, setModel] = useState('gemini-3.8-flash');
   const switchProvider = (p: Provider) => {
     setProvider(p);
-    setModel(p === 'gemini' ? 'gemini-2.5-flash' : 'claude-sonnet-5-5');
+    setModel(p === 'gemini' ? 'gemini-3.8-flash' : 'claude-sonnet-5-5');
     setPlan(null);
   };
   const [working, setWorking] = useState(false);

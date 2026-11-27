@@ -10,15 +10,15 @@ describe('Gemini client', () => {
       candidates: [{ content: { parts: [{ text: '{"commands":[{"type":"duration","seconds":6}]}' }] } }],
     })));
     vi.stubGlobal('fetch', fetchMock);
-    const out = await askGemini('slow walk', ctx, 'KEY', 'gemini-2.5-flash');
+    const out = await askGemini('slow walk', ctx, 'KEY', 'gemini-3.8-flash');
     expect(out).toEqual({ commands: [{ type: 'duration', seconds: 6 }] });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toContain('models/gemini-2.5-flash:generateContent');
+    expect(url).toContain('models/gemini-3.8-flash:generateContent');
     expect(url).not.toContain('KEY');
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('KEY');
   });
   it('shows the API error message', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: { message: 'API key not valid' } }), { status: 400 })));
-    await expect(askGemini('x', ctx, 'bad', 'gemini-2.5-flash')).rejects.toThrow('API key not valid');
+    await expect(askGemini('x', ctx, 'bad', 'gemini-3.8-flash')).rejects.toThrow('API key not valid');
   });
 });
