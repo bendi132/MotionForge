@@ -10,6 +10,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Pose, ProjectDoc, Vec3 } from '../core/types';
@@ -47,6 +48,7 @@ export class Engine {
   private composer: EffectComposer;
   private ao: GTAOPass;
   private bokeh: BokehPass;
+  private vignette: ShaderPass;
   private bloom: UnrealBloomPass;
   private environment: Environment | null = null;
   private sun = new DirectionalLight();
@@ -103,7 +105,23 @@ export class Engine {
     this.ao.updateGtaoMaterial({ radius: 0.18, distanceExponent: 1.4, thickness: 0.5, scale: 1 });
     this.bokeh = new BokehPass(this.scene, this.camera, { focus: 4, aperture: 0.002, maxblur: 0.008 });
     this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.3, 0.4, 0.9);
-    for (const pass of [new RenderPass(this.scene, this.camera), this.ao, this.bokeh, this.bloom, new OutputPass()]) {
+    // Circular field-of-view mask of a microscope eyepiece; only active when the scene asks for it.
+    this.vignette = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, amount: { value: 0 }, aspect: { value: 16 / 9 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; uniform float aspect; varying vec2 vUv;
+        void main(){
+          vec4 c = texture2D(tDiffuse, vUv);
+          vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * 2.0;
+          float r = length(p);
+          float edge = 0.92 - 0.06 * amount;
+          float mask = 1.0 - smoothstep(edge, edge + 0.015 + 0.04 * (1.0 - amount), r);
+          float shade = 1.0 - 0.18 * amount * smoothstep(0.35, edge, r);
+          gl_FragColor = vec4(mix(vec3(0.02), c.rgb * shade, mask), c.a);
+        }`,
+    });
+    this.vignette.enabled = false;
+    for (const pass of [new RenderPass(this.scene, this.camera), this.ao, this.bokeh, this.bloom, this.vignette, new OutputPass()]) {
       this.composer.addPass(pass);
     }
 
@@ -225,7 +243,15 @@ export class Engine {
       }
     }
     const size = box.getSize(new Vector3());
-    this.bounds = { center: box.getCenter(new Vector3()), radius: Math.max(size.length() * 0.45, 0.3), minY: rotated.min.y };
+    const total = data.meshes.reduce((a, m) => a + m.geometry.getAttribute('position').count, 0);
+    const stride = Math.max(1, Math.floor(total / 2500));
+    const points: number[] = [];
+    let n = 0;
+    for (const mesh of data.meshes) {
+      const position = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < position.count; i++, n++) if (n % stride === 0) points.push(position.getX(i), position.getY(i), position.getZ(i));
+    }
+    this.bounds = { center: box.getCenter(new Vector3()), radius: Math.max(size.length() * 0.45, 0.3), minY: rotated.min.y, points: new Float32Array(points) };
   }
 
   private texture(asset: Asset): Promise<Texture> {
@@ -367,6 +393,9 @@ export class Engine {
     uniforms.focus.value = focus;
     uniforms.aperture.value = fx.aperture * 0.012 / Math.max(1, focus * 0.4);
     uniforms.maxblur.value = 0.004 + fx.aperture * 0.01;
+    this.vignette.enabled = (fx.vignette ?? 0) > 0;
+    this.vignette.uniforms.amount.value = fx.vignette ?? 0;
+    this.vignette.uniforms.aspect.value = this.camera.aspect;
     this.bloom.enabled = fx.bloom > 0;
     this.bloom.strength = fx.bloom;
   }
@@ -396,7 +425,7 @@ export class Engine {
 
   draw() {
     const { ui, doc } = state();
-    const rest = ui.mode === 'rig' || ui.mode === 'model';
+    const rest = ui.mode === 'rig' || ui.mode === 'model' || ui.mode === 'diatom';
     const drive = this.syncCamera && (!rest || doc.camera.mode === 'free' || ui.preview);
     this.syncCamera = false;
     this.pose(ui.time, ui.playing ? samplePose(doc.animation, ui.time) : currentPose(), rest && !ui.preview, drive);
@@ -440,7 +469,7 @@ export class Engine {
     const position = this.camera.position.clone(), target = this.orbit.target.clone();
     if (position.distanceTo(new Vector3(...doc.camera.position)) < 1e-5 && target.distanceTo(new Vector3(...doc.camera.target)) < 1e-5) return;
     if (doc.camera.mode !== 'free') {
-      const rest = (ui.mode === 'rig' || ui.mode === 'model') && !ui.preview;
+      const rest = (ui.mode === 'rig' || ui.mode === 'model' || ui.mode === 'diatom') && !ui.preview;
       const time = rest ? 0 : ui.time;
       const move = subjectAt(doc, this.bounds, time).sub(subjectAt(doc, this.bounds, 0));
       target.sub(move);
@@ -461,7 +490,7 @@ export class Engine {
 
   setView(name: ViewName) {
     const { doc, ui, edit } = state();
-    const rest = ui.mode === 'rig' || ui.mode === 'model';
+    const rest = ui.mode === 'rig' || ui.mode === 'model' || ui.mode === 'diatom';
     const view = frameView(doc, this.bounds, name, rest ? 0 : ui.time);
     // In keyframed mode a preset only moves the viewport, ready to be stored as a key.
     if (doc.camera.mode === 'keyframes') {

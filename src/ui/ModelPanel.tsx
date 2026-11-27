@@ -2,7 +2,8 @@ import { Upload } from 'lucide-react';
 import type { FrontAxis, ModelTransform, Vec3 } from '../core/types';
 import { useStore, state } from '../state/store';
 import { openFiles, openSample } from '../project/actions';
-import { FileButton, MODEL_ACCEPT, Section, Select, Slider, Toggle } from './controls';
+import { NORMAL_SIZE } from '../model/loaders';
+import { FileButton, MODEL_ACCEPT, Section, Select, Slider, TextField, Toggle } from './controls';
 
 export function ModelPanel() {
   const model = useStore((s) => s.model);
@@ -15,6 +16,9 @@ export function ModelPanel() {
     next[i] = v;
     set({ [key]: next }, `${key}${i}`);
   };
+  const mpu = doc.environment.micronsPerUnit ?? 10;
+  const realSize = NORMAL_SIZE * t.scale * mpu;
+  const resize = (factor: number) => set({ scale: Math.min(40, Math.max(0.02, t.scale * factor)) });
   const clips = model?.data.skeleton?.clips ?? [];
   const info = model?.data.info;
   return (
@@ -42,7 +46,18 @@ export function ModelPanel() {
             </dl>
           </Section>
           <Section title="Placement">
-            <Slider label="Scale" min={0.1} max={4} value={t.scale} onChange={(v) => set({ scale: v }, 'scale')} />
+            <Slider label="Scale" min={0.05} max={10} value={t.scale} onChange={(v) => set({ scale: v }, 'scale')} />
+            <div className="row">
+              <button onClick={() => resize(0.5)} title="Half the size">÷ 2</button>
+              <button onClick={() => resize(0.8)}>−20%</button>
+              <button onClick={() => resize(1.25)}>+25%</button>
+              <button onClick={() => resize(2)} title="Double the size">× 2</button>
+            </div>
+            <TextField
+              label="Real length (µm)" type="number" value={String(+realSize.toPrecision(4))}
+              onCommit={(v) => { const n = parseFloat(v); if (n > 0) set({ scale: n / (NORMAL_SIZE * mpu) }); }}
+            />
+            <p className="hint">The longest side of the model. In the microscope scene 1 unit = {mpu} µm, so a 60 µm Pediastrum is {+(60 / mpu).toPrecision(3)} units wide.</p>
             {(['X', 'Y', 'Z'] as const).map((n, i) => (
               <Slider key={n} label={`Rotate ${n}`} min={-180} max={180} step={1} digits={0} value={t.rotation[i]} onChange={(v) => axis('rotation', i, v)} />
             ))}

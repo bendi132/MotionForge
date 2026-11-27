@@ -34,6 +34,7 @@ export function ScenePanel() {
         <ColorField label="Sky" value={e.skyTop} onChange={(skyTop) => env({ skyTop }, 'skyTop')} />
         <ColorField label="Horizon & fog" value={e.skyBottom} onChange={(skyBottom) => env({ skyBottom }, 'skyBottom')} />
         {envSlider('Scale', 'scale', 0.4, 3)}
+        {e.preset === 'microscope' && <Slider label="µm per unit" min={2} max={40} step={1} digits={0} value={e.micronsPerUnit ?? 10} onChange={(v) => env({ micronsPerUnit: v }, 'mpu')} title="Real size of one scene unit. Changes the size of the algae around the subject" />}
         {envSlider('Object density', 'density', 0, 2)}
         {envSlider('Terrain roughness', 'roughness', 0, 2)}
         {envSlider('Fog', 'fog', 0, 0.2, 0.001)}

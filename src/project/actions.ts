@@ -5,8 +5,9 @@ import { detectLegs } from '../animation/gait';
 import { modelBasis } from '../animation/basis';
 import { importModel, MODEL_EXTENSIONS, type SourceFile } from '../model/loaders';
 import { state, type Asset, type LoadedModel } from '../state/store';
-import { loadSampleModel, parseProject, PROJECT_EXTENSION, sampleRigFor, serialiseProject } from './files';
+import { loadSampleModel, makeDiatomModel, parseProject, PROJECT_EXTENSION, sampleRigFor, serialiseProject } from './files';
 import type { ProjectDoc } from '../core/types';
+import type { DiatomParams } from '../model/diatom';
 
 const extension = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -59,6 +60,8 @@ function adopt(model: LoadedModel, rig?: ProjectDoc['rig']) {
       doc.render = { ...doc.render, duration };
     }
   }
+  // Diatoms lie along X, so that is their front (used for gliding and views).
+  if (model.diatom) doc.rig = { ...doc.rig, front: '+x' };
   state().replaceProject(model, doc);
   engine?.setView('threeQuarter');
   state().setUI({ dirty: !!rig });
@@ -90,6 +93,17 @@ export async function openSample(rigged: boolean) {
     adopt(model, rigged ? sampleRigFor(model.data) : undefined);
     state().setMode(rigged ? 'animate' : 'rig');
   });
+}
+
+/** Starts a new project around a generated diatom. */
+export function createDiatom(params: DiatomParams) {
+  if (!confirmDiscard()) return;
+  adopt(makeDiatomModel(params));
+}
+
+/** Rebuilds the current diatom after its parameters changed; rig, motion and scene stay. */
+export function updateDiatom(params: DiatomParams) {
+  state().swapModel(makeDiatomModel(params));
 }
 
 export function newProject() {

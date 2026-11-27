@@ -1,8 +1,9 @@
-import type { BoneData, ProjectDoc, Vec3 } from '../core/types';
+import type { BoneData, BoneRole, ProjectDoc, Vec3 } from '../core/types';
 import { modelBasis } from '../animation/basis';
-import { detectLegs } from '../animation/gait';
+import { detectLegs, legsFromRoles } from '../animation/gait';
+import { guessRoles } from './roles';
 import { state } from '../state/store';
-import { canSetParent, copyChain, makeBone, moveJoint, nextBoneName, removeBone, v3 } from './skeleton';
+import { canSetParent, copyChain, descendantsOf, makeBone, moveJoint, nextBoneName, removeBone, v3 } from './skeleton';
 import { chainFromRoot } from './ik';
 
 /** The model's left/right axis and mirror plane, in model space. */
@@ -149,4 +150,26 @@ export function autoDetectLegs() {
   if (!n) return notify('No legs found. Check the front direction, or assign the legs manually.', 'warn');
   edit((d) => ({ rig: { ...d.rig, legs } }));
   notify(`Found ${n} leg(s). Check the assignments below.`);
+}
+
+/** Marks a bone (and optionally everything below it) as a body part and refreshes the leg slots. */
+export function setRole(id: string, role: BoneRole | undefined, wholeChain = true) {
+  const { doc, edit } = state();
+  const ids = new Set([id, ...(wholeChain ? descendantsOf(doc.rig.bones, id).map((b) => b.id) : [])]);
+  const bones = doc.rig.bones.map((b) => (ids.has(b.id) ? { ...b, role } : b));
+  const basis = modelBasis(doc.rig.front, doc.model.rotation);
+  const found = legsFromRoles(bones, basis);
+  edit((d) => ({ rig: { ...d.rig, bones, legs: Object.keys(found).length ? found : d.rig.legs } }));
+}
+
+export function autoDetectRoles() {
+  const { doc, edit, notify } = state();
+  if (!doc.rig.bones.length) return notify('Draw some bones first.', 'warn');
+  const basis = modelBasis(doc.rig.front, doc.model.rotation);
+  const guess = guessRoles(doc.rig.bones, basis);
+  const bones = doc.rig.bones.map((b) => ({ ...b, role: guess.get(b.id) ?? b.role }));
+  const found = legsFromRoles(bones, basis);
+  edit((d) => ({ rig: { ...d.rig, bones, legs: Object.keys(found).length ? found : d.rig.legs } }));
+  const count = (r: BoneRole) => bones.filter((b) => b.role === r).length;
+  notify(`Marked ${count('leg')} leg, ${count('wing')} wing, ${count('antenna')} antenna, ${count('head')} head bones. Check the colours and fix any mistakes.`);
 }

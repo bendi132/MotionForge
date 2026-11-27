@@ -9,7 +9,7 @@ export function createDoc(): ProjectDoc {
   return {
     rig: { bones: [], front: '+z', legs: {} },
     skin: defaultSkin(),
-    animation: { duration: 4, loop: true, tracks: {}, cameraKeys: [], travel: { enabled: false, speed: 0.5, heading: 0 } },
+    animation: { duration: 4, loop: true, tracks: {}, cameraKeys: [], modelKeys: [], travel: { enabled: false, speed: 0.5, heading: 0 } },
     model: { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1, autoGround: true },
     materials: {},
     environment: environmentFor('forest'),

@@ -1,7 +1,8 @@
 import {
   CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, OctahedronGeometry, Quaternion, SphereGeometry, Vector3,
 } from 'three';
-import type { BoneData } from '../core/types';
+import type { BoneData, BoneRole } from '../core/types';
+import { ROLE_COLORS } from '../rig/roles';
 import { posedEnds } from '../rig/skeleton';
 
 const bodyGeometry = new OctahedronGeometry(1, 0).scale(1, 0.5, 1).translate(0, 0.5, 0);
@@ -10,6 +11,13 @@ const lineGeometry = new CylinderGeometry(1, 1, 1, 6).translate(0, 0.5, 0);
 
 const material = (color: string, opacity: number) =>
   new MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
+
+const roleLooks = new Map<BoneRole, readonly [MeshBasicMaterial, MeshBasicMaterial]>();
+const roleLook = (r: BoneRole) => {
+  let l = roleLooks.get(r);
+  if (!l) roleLooks.set(r, (l = [material(ROLE_COLORS[r], 0.65), material('#ffffff', 0.9)] as const));
+  return l;
+};
 
 const looks = {
   normal: [material('#4fd1c5', 0.55), material('#d8fffb', 0.9)],
@@ -39,6 +47,7 @@ export class SkeletonOverlay {
   }
 
   update(bones: BoneData[], deltas: Map<string, Matrix4>, selected: string | null, legs: Set<string>, size: number) {
+    void legs;
     const seen = new Set<string>();
     for (const bone of bones) {
       seen.add(bone.id);
@@ -52,7 +61,7 @@ export class SkeletonOverlay {
         this.group.add(group);
         this.items.set(bone.id, item);
       }
-      const look = bone.id === selected ? looks.selected : legs.has(bone.id) ? looks.leg : looks.normal;
+      const look = bone.id === selected ? looks.selected : bone.role ? roleLook(bone.role) : legs.has(bone.id) ? looks.leg : looks.normal;
       item.body.material = look[0];
       item.head.material = item.tail.material = look[1];
       const { head, tail } = posedEnds(bone, deltas.get(bone.id) ?? new Matrix4());

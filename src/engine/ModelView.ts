@@ -132,6 +132,14 @@ export class ModelView {
     if (this.pending?.signature === signature) return this.pending.promise;
     if (this.weights?.signature === signature) return Promise.resolve();
     const bones = doc.rig.bones;
+    if (!bones.length) {
+      // Without a skeleton the whole model is simply bound to one fixed bone.
+      const weights = new Float32Array(this.vertexCount * 4);
+      for (let i = 0; i < this.vertexCount; i++) weights[i * 4] = 1;
+      this.apply({ boneIds: [], indices: new Uint16Array(this.vertexCount * 4), weights, parts: new Uint32Array(this.vertexCount), signature });
+      this.pending = null;
+      return Promise.resolve();
+    }
     let promise: Promise<void>;
     const imported = doc.skin.useImported ? this.importedWeights(bones, signature) : null;
     if (imported) {

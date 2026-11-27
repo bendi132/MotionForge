@@ -117,22 +117,24 @@ export function createSampleRig(): RigData {
     bones.push(b);
     return b;
   };
+  const mark = (r: BoneData['role'], b: BoneData) => { b.role = r; return b; };
   const thorax = add('Thorax', null, [0, 0.46, -0.2], [0, 0.47, 0.36], 2.6);
-  const head = add('Head', thorax, [0, 0.49, 0.38], [0, 0.55, 0.92], 3.2);
-  const petiole = add('Petiole', thorax, [0, 0.46, -0.24], [0, 0.46, -0.46], 1.4);
-  add('Gaster', petiole, [0, 0.46, -0.46], [0, 0.47, -1.14], 3.6);
+  mark('body', thorax);
+  const head = mark('head', add('Head', thorax, [0, 0.49, 0.38], [0, 0.55, 0.92], 3.2));
+  const petiole = mark('abdomen', add('Petiole', thorax, [0, 0.46, -0.24], [0, 0.46, -0.46], 1.4));
+  mark('abdomen', add('Gaster', petiole, [0, 0.46, -0.46], [0, 0.47, -1.14], 3.6));
   // With +Z as the front, the ant's left side is +X.
   for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
     const pts = sign > 0 ? ANTENNA : mirror(ANTENNA);
     let parent = head;
     ['Scape', 'Funiculus', 'Antenna tip'].forEach((seg, i) => {
-      parent = add(`${seg} ${side}`, parent, pts[i], pts[i + 1], 0.55);
+      parent = mark('antenna', add(`${seg} ${side}`, parent, pts[i], pts[i + 1], 0.55));
     });
     for (const [name, left] of LEGS) {
       const p = sign > 0 ? left : mirror(left);
       let from = thorax;
       SEGMENTS.forEach((seg, i) => {
-        from = add(`${name} ${seg} ${side}`, from, p[i], p[i + 1], 0.65);
+        from = mark('leg', add(`${name} ${seg} ${side}`, from, p[i], p[i + 1], 0.65));
         if (i === 0) legs[`${name.toLowerCase()}${side === 'L' ? 'Left' : 'Right'}` as keyof RigData['legs']] = from.id;
       });
     }

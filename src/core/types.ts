@@ -1,6 +1,8 @@
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
 
+export type BoneRole = 'body' | 'head' | 'abdomen' | 'tail' | 'antenna' | 'wing' | 'leg' | 'other';
+
 /** A bone in rest pose. Coordinates are in model space (before the model transform). */
 export interface BoneData {
   id: string;
@@ -8,6 +10,8 @@ export interface BoneData {
   parentId: string | null;
   head: Vec3;
   tail: Vec3;
+  /** Which body part this bone belongs to; animation presets use it. */
+  role?: BoneRole;
   /** Skinning: influence radius multiplier. */
   radius: number;
   /** Skinning: weight strength multiplier. */
@@ -51,11 +55,24 @@ export interface Travel {
   heading: number;
 }
 
+/** Keyframe of the whole model (no skeleton needed): placement in the world. */
+export interface ModelKey {
+  id: string;
+  time: number;
+  position: Vec3;
+  rotation: Quat;
+  scale: number;
+  ease: Ease;
+  bezier?: [number, number, number, number];
+}
+
 export interface AnimationData {
   duration: number;
   loop: boolean;
   tracks: Record<string, Keyframe[]>;
   cameraKeys: CameraKey[];
+  /** Rigid movement of the whole model: gliding, turning, tumbling. */
+  modelKeys: ModelKey[];
   travel: Travel;
 }
 
@@ -119,6 +136,8 @@ export interface EnvironmentSettings {
   seed: number;
   groundTexture: string | null;
   backgroundImage: string | null;
+  /** Real size of one scene unit in micrometres (microscope scenes). */
+  micronsPerUnit?: number;
 }
 
 export interface LightingSettings {
@@ -144,6 +163,8 @@ export interface EffectSettings {
   /** Aperture strength. */
   aperture: number;
   bloom: number;
+  /** Dark rim of a microscope's field of view, 0 = off. */
+  vignette?: number;
 }
 
 export type CameraMode = 'free' | 'keyframes' | 'track' | 'orbit';

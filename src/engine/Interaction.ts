@@ -5,6 +5,7 @@ import { addBone, dragJoint } from '../rig/actions';
 import { limbChain, solveIK } from '../rig/ik';
 import { arr, poseOf, posedEnds, rotationOf, v3 } from '../rig/skeleton';
 import { state } from '../state/store';
+import { basePlacement, placementNow, writePlacement } from '../animation/motion';
 import type { Engine } from './Engine';
 
 interface Pick {
@@ -22,7 +23,8 @@ type Drag =
   | { type: 'joint'; bone: string; end: 'head' | 'tail'; plane: Plane }
   | { type: 'ik'; bone: string; plane: Plane; pose: Pose }
   | { type: 'fk' | 'move'; bone: string; plane: Plane; pose: Pose; grab: Vector3 }
-  | { type: 'paint'; last: Vector3 | null };
+  | { type: 'paint'; last: Vector3 | null }
+  | { type: 'spin'; x: number; y: number; q0: Quaternion; p0: Vector3; scale: number; keyed: boolean };
 
 const HANDLE_PX = 12;
 const LINE_PX = 9;
@@ -167,6 +169,18 @@ export class Interaction {
   private down = (e: PointerEvent) => {
     if (e.button !== 0 || e.target !== this.engine.renderer.domElement) return;
     const { ui, doc, setUI, notify } = state();
+    // In Model and Motion mode, dragging the model itself turns it; dragging empty space orbits the camera.
+    if (!ui.preview && (ui.mode === 'model' || ui.mode === 'diatom' || ui.mode === 'motion') && state().model) {
+      if (this.surface(e, false)) {
+        const keyed = ui.mode === 'motion';
+        const p = keyed ? placementNow() : basePlacement();
+        state().beginGesture();
+        this.drag = { type: 'spin', x: e.clientX, y: e.clientY, q0: new Quaternion(...p.rotation), p0: new Vector3(...p.position), scale: p.scale, keyed };
+        this.active = true;
+        this.engine.orbit.enabled = false;
+      }
+      return;
+    }
     if (ui.preview || (ui.mode !== 'rig' && ui.mode !== 'animate')) return;
     if (this.engine.gizmo.object && this.engine.gizmo.axis) return;
     this.syncContext();
@@ -270,6 +284,20 @@ export class Interaction {
         d.last = hit.surface;
         this.paint(hit.surface);
       }
+    } else if (d.type === 'spin') {
+      const camera = this.engine.camera;
+      camera.updateMatrixWorld();
+      const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+      const q = new Quaternion()
+        .setFromAxisAngle(new Vector3(0, 1, 0), (e.clientX - d.x) * 0.01)
+        .multiply(new Quaternion().setFromAxisAngle(right, (e.clientY - d.y) * 0.01))
+        .multiply(d.q0)
+        .normalize();
+      // Turn about the middle of the model, not about its base.
+      const c = this.engine.bounds.center;
+      const shift = c.clone().applyQuaternion(d.q0).sub(c.clone().applyQuaternion(q)).multiplyScalar(d.scale);
+      if (doc.model.autoGround) shift.y = 0;
+      writePlacement({ position: arr(d.p0.clone().add(shift)), rotation: [q.x, q.y, q.z, q.w], scale: d.scale }, d.keyed);
     } else if (d.type === 'joint') {
       const inside = ui.insideMesh ? this.surface(e, true)?.point : null;
       const point = inside ?? this.onPlane(e, d.plane);

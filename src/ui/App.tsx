@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import {
-  Bone, Box, Camera, Download, Eye, FilePlus, FolderOpen, Images, Move3d, Mountain, Palette, Redo2, Save, Sparkles, Undo2, Upload,
+  Bone, Box, Camera, Download, Eye, FilePlus, FolderOpen, Images, Microscope, Move3d, Mountain, Palette, Redo2, Route, Save, Sparkles, Undo2, Upload,
 } from 'lucide-react';
 import { addKeyframe, deleteKey } from '../animation/actions';
 import { deleteBones } from '../rig/actions';
@@ -10,6 +10,8 @@ import { FileButton, MODEL_ACCEPT } from './controls';
 import { Viewport } from './Viewport';
 import { Timeline } from './Timeline';
 import { ModelPanel } from './ModelPanel';
+import { DiatomPanel } from './DiatomPanel';
+import { MotionPanel } from './MotionPanel';
 import { RigPanel } from './RigPanel';
 import { AnimatePanel } from './AnimatePanel';
 import { ScenePanel } from './ScenePanel';
@@ -21,8 +23,10 @@ import { ExportDialog } from './ExportDialog';
 
 const MODES: [Mode, string, typeof Box, ComponentType][] = [
   ['model', 'Model', Box, ModelPanel],
+  ['diatom', 'Diatom', Microscope, DiatomPanel],
   ['rig', 'Rig', Bone, RigPanel],
   ['animate', 'Animate', Move3d, AnimatePanel],
+  ['motion', 'Motion', Route, MotionPanel],
   ['scene', 'Scene', Mountain, ScenePanel],
   ['materials', 'Materials', Palette, MaterialsPanel],
   ['camera', 'Camera', Camera, CameraPanel],

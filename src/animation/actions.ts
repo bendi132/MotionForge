@@ -1,4 +1,5 @@
-import type { BonePose, CameraKey, Ease, Keyframe, Pose } from '../core/types';
+import type { BonePose, CameraKey, Ease, Keyframe, ModelKey, Pose } from '../core/types';
+import { addModelKey } from './motion';
 import { snapTime, uid } from '../core/util';
 import { restPose } from '../rig/skeleton';
 import { state } from '../state/store';
@@ -33,7 +34,8 @@ export function applyPose(changes: Pose) {
 
 export function addKeyframe() {
   const { doc, ui, setUI, notify } = state();
-  if (!doc.rig.bones.length) return notify('Create bones in Rig mode before adding keyframes.', 'warn');
+  // Without bones (or in Motion mode) the keyframe stores the placement of the whole model.
+  if (!doc.rig.bones.length || ui.mode === 'motion') return addModelKey();
   const ids = ui.keyScope === 'selected' && ui.selectedBone ? [ui.selectedBone] : doc.rig.bones.map((b) => b.id);
   const time = snapTime(ui.time);
   const pose = currentPose();
@@ -46,14 +48,15 @@ export function addKeyframe() {
 const near = (a: number, b: number) => Math.abs(a - b) < 1 / 120;
 
 /** Applies `change` to the keys of a track ("all", "camera" or a bone id) found at `time`. */
-function mapKeys(track: string, time: number, change: <K extends Keyframe | CameraKey>(keys: K[], hit: K) => K[], merge?: string) {
+function mapKeys(track: string, time: number, change: <K extends Keyframe | CameraKey | ModelKey>(keys: K[], hit: K) => K[], merge?: string) {
   state().edit((doc) => {
     const a = doc.animation;
-    const apply = <K extends Keyframe | CameraKey>(keys: K[]): K[] => {
+    const apply = <K extends Keyframe | CameraKey | ModelKey>(keys: K[]): K[] => {
       const hit = keys.find((k) => near(k.time, time));
       return hit ? change(keys, hit).sort((x, y) => x.time - y.time) : keys;
     };
     if (track === 'camera') return { animation: { ...a, cameraKeys: apply(a.cameraKeys) } };
+    if (track === 'model') return { animation: { ...a, modelKeys: apply(a.modelKeys) } };
     const tracks = { ...a.tracks };
     for (const id of track === 'all' ? Object.keys(tracks) : [track]) {
       tracks[id] = apply(tracks[id] ?? []);
@@ -91,7 +94,7 @@ export function setKeyEase(track: string, time: number, ease: Ease, bezier?: [nu
 
 export function keyTimes(): number[] {
   const { doc } = state();
-  const all = [...Object.values(doc.animation.tracks).flat(), ...doc.animation.cameraKeys].map((k) => k.time);
+  const all = [...Object.values(doc.animation.tracks).flat(), ...doc.animation.cameraKeys, ...doc.animation.modelKeys].map((k) => k.time);
   return all.sort((a, b) => a - b).filter((t, i, list) => !i || !near(t, list[i - 1]));
 }
 

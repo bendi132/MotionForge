@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { LIMB_SLOTS, type BoneData, type Keyframe, type LimbSlot, type Pose, type RigData } from '../core/types';
+import { LIMB_SLOTS, type BoneData, type BoneRole, type Keyframe, type LimbSlot, type Pose, type RigData } from '../core/types';
 import { uid } from '../core/util';
 import { childrenOf, poseOf, v3 } from '../rig/skeleton';
 import { chainFromRoot, limbChain, solveIK } from '../rig/ik';
@@ -7,7 +7,7 @@ import type { Basis } from './basis';
 
 const leaves = (bones: BoneData[]) => bones.filter((b) => childrenOf(bones, b.id).length === 0);
 
-function skeletonStats(bones: BoneData[], basis: Basis) {
+export function skeletonStats(bones: BoneData[], basis: Basis) {
   const points = bones.flatMap((b) => [v3(b.head), v3(b.tail)]);
   const center = points.reduce((a, p) => a.add(p), new Vector3()).divideScalar(Math.max(1, points.length));
   const heights = points.map((p) => p.dot(basis.up));
@@ -38,17 +38,56 @@ export function detectLegs(bones: BoneData[], basis: Basis): RigData['legs'] {
     if (Math.abs(side) < 1e-4) continue;
     found.set(hip.id, { hip, side, along: v3(hip.head).dot(basis.forward) });
   }
+  return assignSlots([...found.values()]);
+}
+
+function assignSlots(found: { hip: BoneData; side: number; along: number }[]): RigData['legs'] {
   const legs: RigData['legs'] = {};
   for (const [sideName, sign] of [['Left', -1], ['Right', 1]] as const) {
-    const list = [...found.values()].filter((f) => Math.sign(f.side) === sign).sort((a, b) => b.along - a.along);
-    const names =
-      list.length >= 3 ? ['front', 'middle', 'rear'] : list.length === 2 ? ['front', 'rear'] : ['front'];
+    const list = found.filter((f) => Math.sign(f.side) === sign).sort((a, b) => b.along - a.along);
+    const names = list.length >= 3 ? ['front', 'middle', 'rear'] : list.length === 2 ? ['front', 'rear'] : ['front'];
     const picks = list.length > 3 ? [list[0], list[Math.floor(list.length / 2)], list[list.length - 1]] : list;
     picks.forEach((f, i) => {
       legs[`${names[i]}${sideName}` as LimbSlot] = f.hip.id;
     });
   }
   return legs;
+}
+
+/** Leg slots from bones marked as "leg": the first bone of every leg chain becomes a hip. */
+export function legsFromRoles(bones: BoneData[], basis: Basis): RigData['legs'] {
+  const byId = new Map(bones.map((b) => [b.id, b]));
+  const hips = bones.filter((b) => b.role === 'leg' && byId.get(b.parentId ?? '')?.role !== 'leg');
+  if (!hips.length) return {};
+  const { center } = skeletonStats(bones, basis);
+  return assignSlots(hips.map((hip) => {
+    const tip = v3(chainFromRoot(bones, hip.id).at(-1)!.tail);
+    const side = tip.clone().sub(center).dot(basis.right) || v3(hip.head).sub(center).dot(basis.right);
+    return { hip, side, along: v3(hip.head).dot(basis.forward) };
+  }));
+}
+
+/** Bones of the given roles with their depth inside the role group. */
+export function roleBones(rig: RigData, roles: BoneRole[]) {
+  const byId = new Map(rig.bones.map((b) => [b.id, b]));
+  return rig.bones.filter((b) => b.role && roles.includes(b.role)).map((bone, index) => {
+    let depth = 0;
+    for (let p = byId.get(bone.parentId ?? ''); p && p.role === bone.role; p = byId.get(p.parentId ?? '')) depth++;
+    return { bone, role: bone.role!, depth, index };
+  });
+}
+
+/** Small secondary movements of marked body parts: head nod, abdomen sway, tail wag, antenna flick. */
+function secondary(rig: RigData, basis: Basis, pose: Pose, phase: number, gain: number) {
+  const a = phase * Math.PI * 2;
+  for (const { bone, role, depth, index } of roleBones(rig, ['head', 'abdomen', 'tail', 'antenna'])) {
+    const q =
+      role === 'head' ? turnQ(basis.right, Math.sin(a * 2) * 0.06 * gain)
+        : role === 'abdomen' ? turnQ(basis.up, Math.sin(a) * 0.1 * gain * (1 + 0.3 * depth))
+          : role === 'tail' ? turnQ(basis.up, Math.sin(a * 2 - depth * 0.8) * 0.18 * gain)
+            : turnQ(index % 2 ? basis.up : basis.right, Math.sin(a * 2 + index * 1.7 - depth * 0.6) * 0.12 * gain);
+    set(pose, bone.id, q);
+  }
 }
 
 export type GaitKind = 'walk' | 'run' | 'crawl';
@@ -202,6 +241,7 @@ function gaitPose(rig: RigData, legs: Leg[], basis: Basis, p: GaitParams, cycle:
     const target = leg.tip.clone().addScaledVector(direction, along).addScaledVector(basis.up, height);
     pose = reach(rig.bones, pose, leg, target, basis.up);
   }
+  secondary(rig, basis, pose, cycle, p.kind === 'crawl' ? 0.5 : p.kind === 'run' ? 1.5 : 1);
   return pose;
 }
 
@@ -230,6 +270,15 @@ function freeChains(rig: RigData): BoneData[][] {
 
 export function wingChains(rig: RigData, basis: Basis): { chain: BoneData[]; side: number }[] {
   if (!rig.bones.length) return [];
+  const marked = roleBones(rig, ['wing']).filter((w) => rig.bones.find((b) => b.id === w.bone.parentId)?.role !== 'wing');
+  if (marked.length) {
+    const { center } = skeletonStats(rig.bones, basis);
+    return marked.map(({ bone }) => {
+      const chain = chainFromRoot(rig.bones, bone.id);
+      const lateral = v3(chain[chain.length - 1].tail).sub(center).dot(basis.right);
+      return { chain, side: Math.sign(lateral) || 1 };
+    });
+  }
   const { center, size } = skeletonStats(rig.bones, basis);
   return freeChains(rig)
     .map((chain) => {
@@ -280,6 +329,7 @@ export function generatePreset(
           set(pose, b.id, turnQ(axis, Math.sin(a * (1 + (i % 2)) + i * 1.7 - j * 0.6) * 0.09));
         }),
       );
+      secondary(rig, basis, pose, u * cycles, 1.6);
       return pose;
     });
     return { tracks, duration, loop: true, ...still };

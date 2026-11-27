@@ -1,7 +1,8 @@
 import { Euler, Quaternion } from 'three';
-import type { BonePose, Vec3 } from '../core/types';
+import type { BonePose, BoneRole, Vec3 } from '../core/types';
 import { applyPose, currentPose } from '../animation/actions';
-import { addBone, deleteBones, duplicateChain, mirrorChain, nameAsInsectLeg, setParent, updateBone } from '../rig/actions';
+import { addBone, deleteBones, duplicateChain, mirrorChain, nameAsInsectLeg, setParent, setRole, autoDetectRoles, updateBone } from '../rig/actions';
+import { ROLES, ROLE_COLORS } from '../rig/roles';
 import { arr, canSetParent, descendantsOf, restPose, v3 } from '../rig/skeleton';
 import { state, useStore } from '../state/store';
 import { Section, Select, Slider, TextField } from './controls';
@@ -9,10 +10,10 @@ import { Section, Select, Slider, TextField } from './controls';
 export function BoneList() {
   const bones = useStore((s) => s.doc.rig.bones);
   const selected = useStore((s) => s.ui.selectedBone);
-  const rows: { id: string; name: string; depth: number }[] = [];
+  const rows: { id: string; name: string; depth: number; role?: BoneRole }[] = [];
   const visit = (parent: string | null, depth: number) => {
     for (const b of bones.filter((x) => x.parentId === parent)) {
-      rows.push({ id: b.id, name: b.name, depth });
+      rows.push({ id: b.id, name: b.name, depth, role: b.role });
       visit(b.id, depth + 1);
     }
   };
@@ -23,11 +24,27 @@ export function BoneList() {
       <div className="bone-list">
         {rows.map((r) => (
           <button key={r.id} className={r.id === selected ? 'on' : ''} style={{ paddingLeft: 8 + r.depth * 12 }} onClick={() => state().setUI({ selectedBone: r.id })}>
-            {r.name}
+            {r.role && <i className="dot" style={{ background: ROLE_COLORS[r.role] }} />}{r.name}{r.role ? <small> · {r.role}</small> : null}
           </button>
         ))}
       </div>
     </Section>
+  );
+}
+
+export function RoleButtons({ id, role }: { id: string; role?: BoneRole }) {
+  const chain = useStore((s) => s.ui.roleChain ?? true);
+  return (
+    <div className="roles">
+      <span className="hint">Body part</span>
+      <div className="row">
+        {ROLES.map(([r, label]) => (
+          <button key={r} className={role === r ? 'on' : ''} style={{ borderColor: ROLE_COLORS[r] }} onClick={() => setRole(id, r, chain)}>{label}</button>
+        ))}
+      </div>
+      <label className="check"><input type="checkbox" checked={chain} onChange={(e) => state().setUI({ roleChain: e.target.checked })} /> Apply to the whole chain below</label>
+      <button className="wide" onClick={autoDetectRoles}>Auto-detect body parts</button>
+    </div>
   );
 }
 
@@ -39,6 +56,7 @@ export function BoneRigSettings() {
   const parents: [string, string][] = [['', '— none —'], ...bones.filter((b) => canSetParent(bones, bone.id, b.id)).map((b) => [b.id, b.name] as [string, string])];
   return (
     <Section title="Selected bone">
+      <RoleButtons id={bone.id} role={bone.role} />
       <TextField label="Name" value={bone.name} onCommit={(name) => updateBone(bone.id, { name })} />
       <Select label="Parent" value={bone.parentId ?? ''} options={parents} onChange={(p) => setParent(bone.id, p || null)} />
       <Slider label="Influence radius" min={0.2} max={5} value={bone.radius} onChange={(radius) => updateBone(bone.id, { radius }, 'radius')} title="How far from the bone the mesh follows it" />

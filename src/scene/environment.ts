@@ -9,6 +9,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import type { EnvironmentSettings } from '../core/types';
 import { rng } from '../core/util';
 import { fbm, noise } from './noise';
+import { buildMicroscope } from './microscope';
 
 export interface Environment {
   group: Group;
@@ -178,8 +179,8 @@ export function buildEnvironment(s: EnvironmentSettings, custom: { ground?: Text
       color: custom.ground ? '#ffffff' : s.groundColor,
       map: custom.ground ?? textures.map,
       bumpMap: textures.bumpMap,
-      bumpScale: s.preset === 'white' ? 0 : 1.2,
-      roughness: s.preset === 'laboratory' ? 0.3 : s.preset === 'studio' ? 0.55 : 0.95,
+      bumpScale: s.preset === 'white' || s.preset === 'microscope' ? 0 : 1.2,
+      roughness: s.preset === 'microscope' ? 0.9 : s.preset === 'laboratory' ? 0.3 : s.preset === 'studio' ? 0.55 : 0.95,
       metalness: 0,
     }),
   );
@@ -323,6 +324,8 @@ export function buildEnvironment(s: EnvironmentSettings, custom: { ground?: Text
       cabinet.castShadow = cabinet.receiveShadow = true;
       world.add(cabinet);
     }
+  } else if (s.preset === 'microscope') {
+    buildMicroscope({ world, settings: s, random, scatter, displaced });
   } else if (s.preset === 'abstract') {
     // Glowing rings on the floor give the camera a sense of distance.
     [2.1, 3.6, 5.8, 9, 14].forEach((r, i) => {

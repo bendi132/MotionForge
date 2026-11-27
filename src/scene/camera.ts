@@ -1,7 +1,7 @@
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { CameraKey, ProjectDoc, Vec3 } from '../core/types';
 import { uid } from '../core/util';
-import { sampleCamera, samplePose } from '../animation/interpolate';
+import { sampleCamera, sampleModel, samplePose } from '../animation/interpolate';
 import { frontVector, modelQuaternion } from '../animation/basis';
 import { computeDeltas, v3 } from '../rig/skeleton';
 
@@ -11,19 +11,35 @@ export interface ModelBounds {
   radius: number;
   /** Lowest world-space height of the rotated, unscaled model. */
   minY: number;
+  /** A sample of the vertices (model space), to find the ground contact of any orientation. */
+  points?: Float32Array;
+}
+
+function lowestPoint(points: Float32Array, q: Quaternion): number {
+  const e = new Matrix4().makeRotationFromQuaternion(q).elements;
+  let min = Infinity;
+  for (let i = 0; i < points.length; i += 3) {
+    const y = e[1] * points[i] + e[5] * points[i + 1] + e[9] * points[i + 2];
+    if (y < min) min = y;
+  }
+  return min;
 }
 
 /** Places the model in the world: user transform, ground alignment and travel. */
 export function modelMatrix(doc: ProjectDoc, bounds: ModelBounds, time: number, travel: boolean): Matrix4 {
   const m = doc.model;
-  const position = v3(m.position);
-  if (m.autoGround) position.y -= bounds.minY * m.scale;
+  // Keyframed motion overrides the placement while the animation is shown.
+  const keyed = travel ? sampleModel(doc.animation, time) : null;
+  const position = v3(keyed?.position ?? m.position);
+  const rotation = keyed ? new Quaternion(...keyed.rotation).normalize() : modelQuaternion(m.rotation);
+  const scale = keyed?.scale ?? m.scale;
+  if (m.autoGround) position.y -= (keyed && bounds.points ? lowestPoint(bounds.points, rotation) : bounds.minY) * scale;
   const t = doc.animation.travel;
   if (travel && t.enabled) {
     const dir = frontVector(doc.rig.front).applyAxisAngle(new Vector3(0, 1, 0), (-t.heading * Math.PI) / 180);
     position.addScaledVector(dir, t.speed * time);
   }
-  return new Matrix4().compose(position, modelQuaternion(m.rotation), new Vector3(m.scale, m.scale, m.scale));
+  return new Matrix4().compose(position, rotation, new Vector3(scale, scale, scale));
 }
 
 /** World position of the middle of the (animated) model. */

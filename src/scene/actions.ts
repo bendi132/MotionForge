@@ -14,6 +14,7 @@ export function applyEnvironment(id: string) {
     environment: { ...environmentFor(id), seed: doc.environment.seed, scale: doc.environment.scale },
     lighting: lightingFor(preset.lighting),
     effects: { ...preset.effects },
+    ...(preset.camera ? { camera: { ...doc.camera, ...preset.camera, mode: 'free' as const } } : {}),
   }));
 }
 

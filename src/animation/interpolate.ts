@@ -1,5 +1,5 @@
 import { Quaternion } from 'three';
-import type { AnimationData, BonePose, CameraKey, Ease, Keyframe, Pose, Quat, Vec3 } from '../core/types';
+import type { AnimationData, BonePose, CameraKey, Ease, Keyframe, ModelKey, Pose, Quat, Vec3 } from '../core/types';
 import { lerp } from '../core/util';
 
 function cubicBezier(x: number, [x1, y1, x2, y2]: [number, number, number, number]): number {
@@ -135,6 +135,36 @@ export function sampleCamera(anim: AnimationData, time: number): { position: Vec
     position: mix3(s, k1.ease, u, [k0.position, k1.position, k2.position, k3.position]),
     target: mix3(s, k1.ease, u, [k0.target, k1.target, k2.target, k3.target]),
     fov: lerp(k1.fov, k2.fov, u),
+  };
+}
+
+export interface Placement {
+  position: Vec3;
+  rotation: Quat;
+  scale: number;
+}
+
+/** Placement of the whole model from its keyframes, or null when it has none. Holds the first and last key. */
+export function sampleModel(anim: AnimationData, time: number): Placement | null {
+  if (!anim.modelKeys?.length) return null;
+  const s = findSegment<ModelKey>(anim.modelKeys, localTime(anim, time), anim.duration, false);
+  if (!('u' in s)) return { position: [...s.position], rotation: [...s.rotation], scale: s.scale };
+  const { k0, k1, k2, k3 } = s;
+  const u = easeValue(s.u, k1.ease, k1.bezier);
+  let rotation: Quat;
+  if (k1.ease === 'smooth') {
+    const q1 = k1.rotation;
+    const q0 = sameHemisphere(k0.rotation, q1), q2 = sameHemisphere(k2.rotation, q1), q3 = sameHemisphere(k3.rotation, q2);
+    const q = new Quaternion(...([0, 1, 2, 3].map((i) => spline(q0[i], q1[i], q2[i], q3[i], s)) as Quat)).normalize();
+    rotation = [q.x, q.y, q.z, q.w];
+  } else {
+    const q = new Quaternion(...k1.rotation).slerp(new Quaternion(...k2.rotation), u);
+    rotation = [q.x, q.y, q.z, q.w];
+  }
+  return {
+    position: mix3(s, k1.ease, u, [k0.position, k1.position, k2.position, k3.position]),
+    rotation,
+    scale: k1.ease === 'smooth' ? spline(k0.scale, k1.scale, k2.scale, k3.scale, s) : lerp(k1.scale, k2.scale, u),
   };
 }
 

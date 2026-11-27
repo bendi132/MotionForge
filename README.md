@@ -94,3 +94,13 @@ npm run test:e2e         # terminal 3
 
 Built with React, TypeScript, Vite, Three.js and Zustand. Three.js is used directly rather than through
 React Three Fiber so that export can control every rendered frame.
+
+
+## Diatoms, whole-model motion and the microscope scene
+
+- **Diatom tab**: parametric pennate and centric frustules with striae, pores, raphe and nodules (8 presets). Edit sliders live.
+- **Motion tab**: rotate, move and scale the whole model with keyframes and a glide/spin generator. No rig needed. Dragging the model in the viewport turns it.
+- **Body parts**: mark bones as head, abdomen, tail, antenna, wing or leg (or auto-detect). Walk, run, fly and idle presets use the marks.
+- **Real size**: Model tab shows and sets the real length in µm. The *Microscope: pond sample* scene uses 1 unit = 10 µm (adjustable) with Pediastrum colonies (~60 µm), Spirogyra and Oedogonium filaments, debris and bacteria.
+
+Limits: the microscope scene is procedural, not a photograph. Props rotate only about Y. The looped glide jumps back to its start at the end of the loop. The interface is English only.

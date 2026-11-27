@@ -2,9 +2,10 @@ import { create } from 'zustand';
 import type { Pose, ProjectDoc } from '../core/types';
 import { createDoc } from '../core/defaults';
 import type { ImportedModel, SourceFile } from '../model/loaders';
+import type { DiatomParams } from '../model/diatom';
 import { clamp, uid } from '../core/util';
 
-export type Mode = 'model' | 'rig' | 'animate' | 'scene' | 'materials' | 'camera' | 'assets' | 'assistant';
+export type Mode = 'model' | 'diatom' | 'rig' | 'animate' | 'motion' | 'scene' | 'materials' | 'camera' | 'assets' | 'assistant';
 export type RigTool = 'select' | 'draw' | 'chain' | 'paint';
 
 export interface Asset {
@@ -21,12 +22,15 @@ export interface LoadedModel {
   sample: boolean;
   /** Changes whenever a different model is loaded. */
   key: string;
+  /** Set for procedural diatoms, so they can be edited and rebuilt. */
+  diatom?: DiatomParams;
 }
 
 export interface UIState {
   mode: Mode;
   rigTool: RigTool;
   selectedBone: string | null;
+  roleChain?: boolean;
   time: number;
   playing: boolean;
   /** Pose changes that have not been stored in a keyframe yet. */
@@ -78,6 +82,8 @@ interface State {
   notify(text: string, kind?: Notice['kind']): void;
   dismiss(id: string): void;
   replaceProject(model: LoadedModel | null, doc: ProjectDoc, assets?: Asset[]): void;
+  /** Replaces only the model, keeping rig, animation and scene (used when editing a diatom). */
+  swapModel(model: LoadedModel): void;
   addAsset(asset: Asset): void;
 }
 
@@ -179,6 +185,9 @@ export const useStore = create<State>((set, get) => ({
     gesture = null;
     const ui = initialUI();
     set({ model, doc, past: [], future: [], assets: assets ?? get().assets, ui: { ...ui, insideMesh: get().ui.insideMesh } });
+  },
+  swapModel(model) {
+    set({ model, ui: { ...get().ui, dirty: true } });
   },
   addAsset(asset) {
     set({ assets: [...get().assets, asset], ui: { ...get().ui, dirty: true } });

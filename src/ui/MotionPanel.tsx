@@ -1,0 +1,76 @@
+import { useState } from 'react';
+import { Route } from 'lucide-react';
+import { addModelKey, applyMotion, clearModelKeys, defaultMotion, eulerDegrees, patchPlacement, placementNow, type MotionParams } from '../animation/motion';
+import type { Quat } from '../core/types';
+import { Quaternion, Euler } from 'three';
+import { state, useStore } from '../state/store';
+import { Section, Select, Slider, Toggle } from './controls';
+import { SelectedKey, TravelSection } from './AnimatePanel';
+
+const rad = Math.PI / 180;
+
+export function MotionPanel() {
+  useStore((s) => s.ui.time);
+  useStore((s) => s.doc.animation.modelKeys);
+  useStore((s) => s.doc.model);
+  const keys = useStore((s) => s.doc.animation.modelKeys.length);
+  const autoGround = useStore((s) => s.doc.model.autoGround);
+  const [m, setM] = useState<MotionParams>(defaultMotion());
+  const set = (patch: Partial<MotionParams>) => setM({ ...m, ...patch });
+  const p = placementNow();
+  const deg = eulerDegrees(p.rotation);
+  const rotate = (i: number, v: number) => {
+    const d = [...deg];
+    d[i] = v;
+    const q = new Quaternion().setFromEuler(new Euler(d[0] * rad, d[1] * rad, d[2] * rad, 'XYZ'));
+    patchPlacement({ rotation: [q.x, q.y, q.z, q.w] as Quat }, true);
+  };
+  const move = (i: number, v: number) => {
+    const next = [...p.position] as [number, number, number];
+    next[i] = v;
+    patchPlacement({ position: next }, true);
+  };
+  return (
+    <>
+      <Section title="Move and rotate the whole model">
+        <p className="hint">No bones needed. Each change at the playhead becomes a keyframe, and the model glides smoothly between them. You can also drag the model in the viewport to turn it.</p>
+        {(['X', 'Y', 'Z'] as const).map((n, i) => (
+          <Slider key={n} label={`Rotate ${n}`} min={-180} max={180} step={1} digits={0} value={deg[i]} onChange={(v) => rotate(i, v)} />
+        ))}
+        {(['X', 'Y', 'Z'] as const).map((n, i) => (
+          <Slider key={n} label={`Move ${n}`} min={-12} max={12} value={p.position[i]} onChange={(v) => move(i, v)} />
+        ))}
+        <Slider label="Scale" min={0.05} max={10} value={p.scale} onChange={(scale) => patchPlacement({ scale }, true)} />
+        <Toggle label="Keep on the ground" checked={autoGround} onChange={(v) => state().edit((d) => ({ model: { ...d.model, autoGround: v } }))} />
+        <div className="row">
+          <button onClick={addModelKey}>Add keyframe here</button>
+          <button className="danger" disabled={!keys} onClick={clearModelKeys}>Clear motion ({keys})</button>
+        </div>
+      </Section>
+      <SelectedKey />
+      <Section title="Glide and spin generator">
+        <Select<MotionParams['pattern']>
+          label="Movement" value={m.pattern}
+          options={[['none', 'None (spin only)'], ['steady', 'Steady glide'], ['stopgo', 'Stop and go (diatom-like)'], ['backforth', 'Back and forth']]}
+          onChange={(pattern) => set({ pattern })}
+        />
+        {m.pattern !== 'none' && (
+          <>
+            <Slider label="Speed (units/s)" min={0.02} max={2} value={m.speed} onChange={(speed) => set({ speed })} title="In the microscope scene 1 unit is 10 µm" />
+            <Slider label="Direction °" min={-180} max={180} step={5} digits={0} value={m.heading} onChange={(heading) => set({ heading })} />
+            <Slider label="Turning °/s" min={-45} max={45} step={1} digits={0} value={m.curve} onChange={(curve) => set({ curve })} />
+            <Slider label="Wobble °" min={0} max={30} step={1} digits={0} value={m.wobble} onChange={(wobble) => set({ wobble })} />
+            <Slider label="Cycle seconds" min={0.5} max={10} value={m.period} onChange={(period) => set({ period })} />
+            <Toggle label="Face the direction of travel" checked={m.follow} onChange={(follow) => set({ follow })} />
+          </>
+        )}
+        <Slider label="Spin about vertical (turns)" min={-4} max={4} step={0.25} value={m.spinY} onChange={(spinY) => set({ spinY })} />
+        <Slider label="Roll over front-back (turns)" min={-4} max={4} step={0.25} value={m.spinX} onChange={(spinX) => set({ spinX })} />
+        <Slider label="Tumble sideways (turns)" min={-4} max={4} step={0.25} value={m.spinZ} onChange={(spinZ) => set({ spinZ })} />
+        <button className="wide primary" onClick={() => applyMotion(m)}><Route size={15} /> Generate motion</button>
+        <p className="hint">Creates ordinary model keyframes over the whole animation length. Undo restores the previous motion.</p>
+      </Section>
+      <TravelSection />
+    </>
+  );
+}

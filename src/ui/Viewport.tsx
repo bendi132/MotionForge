@@ -7,6 +7,9 @@ import { FileButton, MODEL_ACCEPT } from './controls';
 
 const HINTS: Partial<Record<string, string>> = {
   rig: 'Drag on the model to create bones · drag empty space to orbit',
+  model: 'Drag the model to turn it · drag empty space to orbit',
+  diatom: 'Drag the diatom to turn it · change the sliders to reshape it',
+  motion: 'Drag the model to rotate it (keyframed) · or use Generate motion',
   animate: 'Click a bone · drag its end to move the limb · then add a keyframe',
 };
 

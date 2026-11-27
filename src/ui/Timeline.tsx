@@ -35,7 +35,7 @@ export function Timeline() {
   };
   const dragKey = (e: ReactPointerEvent, track: string, from: number) => {
     e.stopPropagation();
-    set({ playing: false, selectedKey: { track, time: from }, selectedBone: track === 'all' || track === 'camera' ? state().ui.selectedBone : track });
+    set({ playing: false, selectedKey: { track, time: from }, selectedBone: track === 'all' || track === 'camera' || track === 'model' ? state().ui.selectedBone : track });
     state().setTime(from);
     let current = from;
     let moved = false;
@@ -51,6 +51,7 @@ export function Timeline() {
   const summary = [...new Set(Object.values(anim.tracks).flat().map((k) => Math.round(k.time * 1000) / 1000))];
   const rows: { id: string; label: string; times: number[] }[] = [
     { id: 'all', label: 'All bones', times: summary },
+    { id: 'model', label: 'Model motion', times: anim.modelKeys.map((k) => k.time) },
     { id: 'camera', label: 'Camera', times: anim.cameraKeys.map((k) => k.time) },
     ...bones.filter((b) => anim.tracks[b.id]?.length || b.id === selectedBone).map((b) => ({ id: b.id, label: b.name, times: (anim.tracks[b.id] ?? []).map((k) => k.time) })),
   ];
@@ -84,7 +85,7 @@ export function Timeline() {
         <div className="labels">
           <div className="ruler" />
           {rows.map((r) => (
-            <div key={r.id} className={r.id === selectedBone ? 'label on' : 'label'} onClick={() => r.id !== 'all' && r.id !== 'camera' && set({ selectedBone: r.id })}>{r.label}</div>
+            <div key={r.id} className={r.id === selectedBone ? 'label on' : 'label'} onClick={() => r.id !== 'all' && r.id !== 'camera' && r.id !== 'model' && set({ selectedBone: r.id })}>{r.label}</div>
           ))}
         </div>
         <div className="lanes" ref={lanes} onPointerDown={scrub}>
@@ -96,7 +97,7 @@ export function Timeline() {
               {r.times.filter((t) => t <= d + 1e-3).map((t) => (
                 <i
                   key={t}
-                  className={`key ${r.id === 'camera' ? 'camera' : ''} ${selected && selected.track === r.id && Math.abs(selected.time - t) < 1 / 120 ? 'on' : ''}`}
+                  className={`key ${r.id === 'camera' ? 'camera' : r.id === 'model' ? 'model' : ''} ${selected && selected.track === r.id && Math.abs(selected.time - t) < 1 / 120 ? 'on' : ''}`}
                   style={{ left: pct(t) }} title={`${r.label}: ${t.toFixed(2)} s`}
                   onPointerDown={(e) => dragKey(e, r.id, t)}
                 />

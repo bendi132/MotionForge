@@ -51,11 +51,11 @@ function Walking() {
   );
 }
 
-function SelectedKey() {
+export function SelectedKey() {
   const key = useStore((s) => s.ui.selectedKey);
   const anim = useStore((s) => s.doc.animation);
   if (!key) return null;
-  const list = key.track === 'camera' ? anim.cameraKeys : key.track === 'all' ? Object.values(anim.tracks).flat() : anim.tracks[key.track] ?? [];
+  const list = key.track === 'model' ? anim.modelKeys : key.track === 'camera' ? anim.cameraKeys : key.track === 'all' ? Object.values(anim.tracks).flat() : anim.tracks[key.track] ?? [];
   const hit = list.find((k) => Math.abs(k.time - key.time) < 1 / 120);
   if (!hit) return null;
   const bezier = hit.bezier ?? [0.42, 0, 0.58, 1];
@@ -78,13 +78,23 @@ function SelectedKey() {
   );
 }
 
-export function AnimatePanel() {
-  const ui = useStore((s) => s.ui);
+export function TravelSection() {
   const anim = useStore((s) => s.doc.animation);
-  const bones = useStore((s) => s.doc.rig.bones.length);
-  const set = state().setUI;
   const travel = (patch: Partial<typeof anim.travel>) =>
     state().edit((d) => ({ animation: { ...d.animation, travel: { ...d.animation.travel, ...patch } } }), 'travel');
+  return (
+    <Section title="Travel across the ground" open={false}>
+      <Toggle label="Move the model forward" checked={anim.travel.enabled} onChange={(enabled) => travel({ enabled })} />
+      <TextField label="Speed (units/s)" type="number" value={String(anim.travel.speed)} onCommit={(v) => Number.isFinite(Number(v)) && travel({ speed: Number(v) })} />
+      <Slider label="Direction °" min={-180} max={180} step={5} digits={0} value={anim.travel.heading} onChange={(heading) => travel({ heading })} />
+    </Section>
+  );
+}
+
+export function AnimatePanel() {
+  const ui = useStore((s) => s.ui);
+  const bones = useStore((s) => s.doc.rig.bones.length);
+  const set = state().setUI;
   if (!bones) {
     return (
       <div className="pad">
@@ -122,11 +132,7 @@ export function AnimatePanel() {
         <p className="hint">Replaces bone keyframes. “Mechanical” spins the selected bone.</p>
       </Section>
       <Walking />
-      <Section title="Travel across the ground" open={false}>
-        <Toggle label="Move the model forward" checked={anim.travel.enabled} onChange={(enabled) => travel({ enabled })} />
-        <TextField label="Speed (units/s)" type="number" value={String(anim.travel.speed)} onCommit={(v) => Number.isFinite(Number(v)) && travel({ speed: Number(v) })} />
-        <Slider label="Direction °" min={-180} max={180} step={5} digits={0} value={anim.travel.heading} onChange={(heading) => travel({ heading })} />
-      </Section>
+      <TravelSection />
       <BoneList />
     </>
   );
