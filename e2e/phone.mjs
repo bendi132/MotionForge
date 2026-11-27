@@ -1,0 +1,15 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+const page = await ctx.newPage();
+const errs = [];
+page.on('pageerror', e => errs.push(e.message));
+page.on('dialog', d => d.accept());
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+await page.locator('nav.sidebar button', { hasText: 'Diatom' }).click();
+await page.getByRole('button', { name: /Create this diatom/ }).click();
+await page.waitForTimeout(3000);
+await page.screenshot({ path: 'e2e/out/phone.png' });
+const over = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+console.log('horizontal overflow', over, 'errors', errs.length);
+await b.close();
