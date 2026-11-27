@@ -31,6 +31,17 @@ interface EnvPreset {
 
 const fx = (dof: boolean, bloom = 0, ao = true, aperture = 0.35, vignette = 0): EffectSettings => ({ ao, dof, aperture, bloom, vignette });
 
+/** Ready-made premium colour sets for the backdrop. They only change colours, not the scene objects. */
+export const BACKDROPS: Record<string, { label: string; skyTop: string; skyBottom: string; groundColor: string; sky: 'gradient' | 'solid' | 'glow' }> = {
+  studio: { label: 'Studio grey', skyTop: '#d9dadd', skyBottom: '#f4f4f2', groundColor: '#e7e7e4', sky: 'glow' },
+  midnight: { label: 'Midnight teal', skyTop: '#0b1c24', skyBottom: '#1e4a52', groundColor: '#0d2228', sky: 'glow' },
+  sakura: { label: 'Sakura dusk', skyTop: '#f3c9d6', skyBottom: '#fbeee6', groundColor: '#e9c3c9', sky: 'gradient' },
+  sand: { label: 'Warm sand', skyTop: '#e8d3a8', skyBottom: '#faf1de', groundColor: '#d8b98a', sky: 'gradient' },
+  aurora: { label: 'Aurora', skyTop: '#143b3a', skyBottom: '#5fb3a1', groundColor: '#0e2a2b', sky: 'glow' },
+  ink: { label: 'Ink black', skyTop: '#16161a', skyBottom: '#2a2a31', groundColor: '#0b0b0e', sky: 'solid' },
+  pond: { label: 'Pond green', skyTop: '#c9d8b4', skyBottom: '#eef3df', groundColor: '#b6c79a', sky: 'glow' },
+};
+
 export const ENVIRONMENTS: Record<string, EnvPreset> = {
   forest: { label: 'Mossy forest floor', lighting: 'macro', effects: fx(true), look: { groundColor: '#46561f', skyTop: '#16261a', skyBottom: '#7d9066', density: 1, roughness: 0.55, fog: 0.035, particles: 0.35 } },
   rainforest: { label: 'Tropical rainforest', lighting: 'daylight', effects: fx(true), look: { groundColor: '#38461c', skyTop: '#2d5a45', skyBottom: '#a9c9a0', density: 1, roughness: 0.6, fog: 0.045, particles: 0.5 } },

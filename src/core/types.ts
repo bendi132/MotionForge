@@ -138,6 +138,8 @@ export interface EnvironmentSettings {
   backgroundImage: string | null;
   /** Real size of one scene unit in micrometres (microscope scenes). */
   micronsPerUnit?: number;
+  /** Shape of the backdrop: a gradient, one flat colour, or a soft glow in the middle. */
+  sky?: 'gradient' | 'solid' | 'glow';
 }
 
 export interface LightingSettings {

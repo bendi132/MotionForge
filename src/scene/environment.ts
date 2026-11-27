@@ -155,9 +155,16 @@ export function buildEnvironment(s: EnvironmentSettings, custom: { ground?: Text
       side: BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: { top: { value: new Color(s.skyTop) }, bottom: { value: new Color(s.skyBottom) } },
+      uniforms: { top: { value: new Color(s.skyTop) }, bottom: { value: new Color(s.skyBottom) }, mode: { value: s.sky === 'solid' ? 1 : s.sky === 'glow' ? 2 : 0 } },
       vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y * 1.6, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, h), 1.0); }',
+      fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform float mode; varying vec3 vP;
+        void main(){
+          float h = clamp(normalize(vP).y * 1.6, 0.0, 1.0);
+          vec3 c = mix(bottom, top, h);
+          if (mode > 1.5) c = mix(top, bottom, smoothstep(0.0, 0.9, 1.0 - h * 0.5) * 0.8);
+          if (mode > 0.5 && mode < 1.5) c = top;
+          gl_FragColor = vec4(c, 1.0);
+        }`,
     }),
   );
   sky.name = 'sky';

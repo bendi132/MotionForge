@@ -1,0 +1,15 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+const page = await b.newPage({ viewport: { width: 1440, height: 860 } });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+await page.locator('nav.sidebar button', { hasText: 'Diatom' }).click();
+await page.getByRole('button', { name: /Create this diatom/ }).click();
+await page.waitForTimeout(1500);
+await page.locator('nav.sidebar button', { hasText: 'Scene' }).click();
+await page.locator('.swatches button', { hasText: 'Midnight teal' }).click();
+await page.getByText('Vignette').locator('..').locator('input[type=range]').fill('0.6').catch(() => {});
+await page.waitForTimeout(3000);
+await page.screenshot({ path: 'e2e/out/backdrop.png' });
+console.log('errors', errs.length, errs.slice(0,2));
+await b.close();
