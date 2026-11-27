@@ -18,6 +18,8 @@ Reply with JSON only: {"commands": [...]}. Allowed commands:
 Current duration: ${c.duration}s. Assigned legs: ${c.legs}. Bones: ${JSON.stringify(c.bones)}.
 Use gait or motion for whole-body movement; use rotate only for specific custom poses.`;
 
+export type Provider = 'gemini' | 'claude';
+
 /**
  * Sends the request to the Anthropic API using the user's own key. Only the prompt, bone names,
  * duration and leg count leave the browser; model geometry is never sent.
@@ -39,6 +41,35 @@ export async function askClaude(prompt: string, context: RemoteContext, key: str
   }
   const body = await response.json();
   const text: string = (body.content ?? []).map((b: { text?: string }) => b.text ?? '').join('');
+  const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+  try {
+    return JSON.parse(json);
+  } catch {
+    throw new Error('The AI reply could not be understood.');
+  }
+}
+
+/**
+ * Sends the request to Google's Gemini API (generateContent) using the user's own key.
+ * The key goes in a request header, not the URL, so it does not end up in address logs.
+ */
+export async function askGemini(prompt: string, context: RemoteContext, key: string, model: string): Promise<unknown> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: instructions(context) }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 4000, temperature: 0.2 },
+    }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error?.message ?? `The Gemini API answered with status ${response.status}.`);
+  }
+  const body = await response.json();
+  const text: string = (body.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
   const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
   try {
     return JSON.parse(json);
