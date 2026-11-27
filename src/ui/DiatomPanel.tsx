@@ -3,6 +3,7 @@ import { Microscope } from 'lucide-react';
 import { DIATOM_PRESETS, defaultDiatom, type DiatomParams } from '../model/diatom';
 import { createDiatom, updateDiatom } from '../project/actions';
 import { state, useStore } from '../state/store';
+import { QuickColor } from './MaterialsPanel';
 import { Section, Segmented, Select, Slider } from './controls';
 
 type Key = { [K in keyof DiatomParams]: DiatomParams[K] extends number ? K : never }[keyof DiatomParams];
@@ -44,6 +45,7 @@ export function DiatomPanel() {
           </div>
         )}
       </Section>
+      <QuickColor />
       <Section title="Shape">
         {pennate ? (
           <>

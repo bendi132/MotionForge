@@ -2,6 +2,7 @@ import { Upload } from 'lucide-react';
 import type { FrontAxis, ModelTransform, Vec3 } from '../core/types';
 import { useStore, state } from '../state/store';
 import { openFiles, openSample } from '../project/actions';
+import { QuickColor } from './MaterialsPanel';
 import { NORMAL_SIZE } from '../model/loaders';
 import { FileButton, MODEL_ACCEPT, Section, Select, Slider, TextField, Toggle } from './controls';
 
@@ -45,6 +46,7 @@ export function ModelPanel() {
               <dt>Skeleton in file</dt><dd>{info.hasSkeleton ? 'Yes' : 'No'}</dd>
             </dl>
           </Section>
+          <QuickColor />
           <Section title="Placement">
             <Slider label="Scale" min={0.05} max={10} value={t.scale} onChange={(v) => set({ scale: v }, 'scale')} />
             <div className="row">

@@ -46,3 +46,22 @@ export function MaterialsPanel() {
     </>
   );
 }
+
+/** One colour for the whole model, shown in the Model, Diatom and Motion tabs. */
+export function QuickColor() {
+  const model = useStore((s) => s.model);
+  const overrides = useStore((s) => s.doc.materials);
+  const originals = useMemo(() => model?.data.materials.map(materialSettings) ?? [], [model]);
+  if (!model || !originals.length) return null;
+  const current = (overrides['0'] ?? originals[0]).color;
+  const paint = (color: string) =>
+    state().edit((d) => ({
+      materials: Object.fromEntries(originals.map((o, i) => [String(i), { ...(d.materials[String(i)] ?? o), color }])),
+    }), 'quick-color');
+  return (
+    <Section title="Color">
+      <ColorField label="Model color" value={current} onChange={paint} />
+      <p className="hint">Colors every part. Use the Materials tab for single parts, glow or transparency.</p>
+    </Section>
+  );
+}
