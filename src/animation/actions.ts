@@ -57,6 +57,10 @@ function mapKeys(track: string, time: number, change: <K extends Keyframe | Came
     };
     if (track === 'camera') return { animation: { ...a, cameraKeys: apply(a.cameraKeys) } };
     if (track === 'model') return { animation: { ...a, modelKeys: apply(a.modelKeys) } };
+    if (track.startsWith('prop:')) {
+      const id = track.slice(5);
+      return { props: doc.props.map((p) => (p.id === id ? { ...p, keys: apply(p.keys ?? []) } : p)) };
+    }
     const tracks = { ...a.tracks };
     for (const id of track === 'all' ? Object.keys(tracks) : [track]) {
       tracks[id] = apply(tracks[id] ?? []);
@@ -94,7 +98,7 @@ export function setKeyEase(track: string, time: number, ease: Ease, bezier?: [nu
 
 export function keyTimes(): number[] {
   const { doc } = state();
-  const all = [...Object.values(doc.animation.tracks).flat(), ...doc.animation.cameraKeys, ...doc.animation.modelKeys].map((k) => k.time);
+  const all = [...Object.values(doc.animation.tracks).flat(), ...doc.animation.cameraKeys, ...doc.animation.modelKeys, ...doc.props.flatMap((p) => p.keys ?? [])].map((k) => k.time);
   return all.sort((a, b) => a - b).filter((t, i, list) => !i || !near(t, list[i - 1]));
 }
 

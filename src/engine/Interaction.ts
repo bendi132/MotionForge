@@ -5,7 +5,7 @@ import { addBone, dragJoint } from '../rig/actions';
 import { limbChain, solveIK } from '../rig/ik';
 import { arr, poseOf, posedEnds, rotationOf, v3 } from '../rig/skeleton';
 import { state } from '../state/store';
-import { basePlacement, placementNow, writePlacement } from '../animation/motion';
+import { basePlacement, placementNow, writePlacement, motionTarget } from '../animation/motion';
 import type { Engine } from './Engine';
 
 interface Pick {
@@ -170,7 +170,7 @@ export class Interaction {
     if (e.button !== 0 || e.target !== this.engine.renderer.domElement) return;
     const { ui, doc, setUI, notify } = state();
     // In Model and Motion mode, dragging the model itself turns it; dragging empty space orbits the camera.
-    if (!ui.preview && (ui.mode === 'model' || ui.mode === 'diatom' || ui.mode === 'motion') && state().model) {
+    if (!ui.preview && (ui.mode === 'model' || ui.mode === 'diatom' || ui.mode === 'motion') && state().model && (ui.mode !== 'motion' || motionTarget() === 'model')) {
       if (this.surface(e, false)) {
         const keyed = ui.mode === 'motion';
         const p = keyed ? placementNow() : basePlacement();

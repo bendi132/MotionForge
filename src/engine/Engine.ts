@@ -14,7 +14,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Pose, ProjectDoc, Vec3 } from '../core/types';
-import { samplePose } from '../animation/interpolate';
+import { samplePose, sampleModel } from '../animation/interpolate';
 import { currentPose } from '../animation/actions';
 import { computeDeltas } from '../rig/skeleton';
 import { chainFromRoot } from '../rig/ik';
@@ -198,7 +198,12 @@ export class Engine {
     }
     if (a.props !== doc.props) {
       a.props = doc.props;
-      this.rebuildProps(doc, assets);
+      // Only reload objects when the list or the files change; moving or keyframing just repositions them.
+      const sig = doc.props.map((p) => `${p.id}:${p.assetId}`).join('|') + `#${assets.length}`;
+      if (sig !== this.propSig) {
+        this.propSig = sig;
+        this.rebuildProps(doc, assets);
+      } else this.dirty = true;
     }
     if (a.lighting !== doc.lighting) {
       a.lighting = doc.lighting;
@@ -311,6 +316,25 @@ export class Engine {
 
   private textureKey = '';
 
+  /** Positions every scene object: from its keyframes while animating, otherwise from its base placement. */
+  private placeProps(time: number, rest: boolean) {
+    const { doc } = state();
+    for (const o of this.propRoot.children) {
+      const p = doc.props.find((x) => x.id === o.userData.propId);
+      if (!p) continue;
+      const placed = !rest && p.keys?.length ? sampleModel({ ...doc.animation, modelKeys: p.keys }, time) : null;
+      if (placed) {
+        o.position.set(...placed.position);
+        o.quaternion.set(...placed.rotation).normalize();
+        o.scale.setScalar(placed.scale);
+      } else {
+        o.position.set(...p.position);
+        o.rotation.set(0, (p.rotationY * Math.PI) / 180, 0);
+        o.scale.setScalar(p.scale);
+      }
+    }
+  }
+
   /** Phones get fewer pixels. */
   private pixelRatio() {
     return Math.min(window.devicePixelRatio, MOBILE ? 1 : 1.75);
@@ -332,6 +356,7 @@ export class Engine {
     }
   }
 
+  private propSig = '';
   private propLoading: Promise<unknown> = Promise.resolve();
 
   private rebuildProps(doc: ProjectDoc, assets: Asset[]) {
@@ -342,14 +367,12 @@ export class Engine {
         let cached = this.propCache.get(asset.id);
         if (!cached) this.propCache.set(asset.id, (cached = loadProp(asset.files)));
         const object = (await cached).clone();
-        object.position.set(...prop.position);
-        object.rotation.y = (prop.rotationY * Math.PI) / 180;
-        object.scale.setScalar(prop.scale);
+        object.userData.propId = prop.id;
         return object;
       }),
     ).then(
       (objects) => {
-        if (state().doc.props !== doc.props) return;
+        if (this.propSig !== doc.props.map((p) => `${p.id}:${p.assetId}`).join('|') + `#${assets.length}`) return;
         this.propRoot.clear();
         objects.forEach((o) => o && this.propRoot.add(o));
         this.dirty = true;
@@ -384,6 +407,7 @@ export class Engine {
   private fading = false;
 
   private pose(time: number, pose: Pose, rest: boolean, drive: boolean) {
+    this.placeProps(time, rest);
     const fade = state().doc.animation.fade;
     if (this.model && fade && !rest) {
       const u = Math.min(1, Math.max(0, (time - fade.start) / Math.max(0.001, fade.end - fade.start)));

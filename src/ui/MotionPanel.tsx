@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Route } from 'lucide-react';
-import { addModelKey, applyMotion, clearModelKeys, defaultMotion, eulerDegrees, patchPlacement, placementNow, type MotionParams } from '../animation/motion';
+import { addModelKey, applyMotion, clearModelKeys, defaultMotion, eulerDegrees, motionTarget, patchPlacement, placementNow, targetKeys, type MotionParams } from '../animation/motion';
 import type { Quat } from '../core/types';
 import { Quaternion, Euler } from 'three';
 import { state, useStore } from '../state/store';
@@ -35,7 +35,15 @@ export function MotionPanel() {
   useStore((s) => s.ui.time);
   useStore((s) => s.doc.animation.modelKeys);
   useStore((s) => s.doc.model);
-  const keys = useStore((s) => s.doc.animation.modelKeys.length);
+  const props = useStore((s) => s.doc.props);
+  const assets = useStore((s) => s.assets);
+  useStore((s) => s.ui.motionTarget);
+  const target = motionTarget();
+  const keys = targetKeys(target).length;
+  const targets: [string, string][] = [
+    ['model', 'Main model'],
+    ...props.map((p, i) => [p.id, `${i + 1}. ${assets.find((a) => a.id === p.assetId)?.name ?? 'Object'}`] as [string, string]),
+  ];
   const autoGround = useStore((s) => s.doc.model.autoGround);
   const [m, setM] = useState<MotionParams>(defaultMotion());
   const set = (patch: Partial<MotionParams>) => setM({ ...m, ...patch });
@@ -54,16 +62,20 @@ export function MotionPanel() {
   };
   return (
     <>
-      <Section title="Move and rotate the whole model">
+      <Section title="What to move">
+        <Select label="Object" value={target} options={targets} onChange={(motionTarget) => state().setUI({ motionTarget, selectedKey: null })} />
+        {!props.length && <p className="hint">To move a second object (for example a toothbrush), add it in the Assets tab with “Add to scene”. It will appear in this list.</p>}
+      </Section>
+      <Section title={target === 'model' ? 'Move and rotate the whole model' : 'Move and rotate this object'}>
         <p className="hint">No bones needed. Each change at the playhead becomes a keyframe, and the model glides smoothly between them. You can also drag the model in the viewport to turn it.</p>
         {(['X', 'Y', 'Z'] as const).map((n, i) => (
           <Slider key={n} label={`Rotate ${n}`} min={-180} max={180} step={1} digits={0} value={deg[i]} onChange={(v) => rotate(i, v)} />
         ))}
         {(['X', 'Y', 'Z'] as const).map((n, i) => (
-          <Slider key={n} label={`Move ${n}`} min={-12} max={12} value={p.position[i]} onChange={(v) => move(i, v)} />
+          <Slider key={n} label={`Move ${n}`} min={-30} max={30} value={p.position[i]} onChange={(v) => move(i, v)} />
         ))}
         <Slider label="Scale" min={0.05} max={10} value={p.scale} onChange={(scale) => patchPlacement({ scale }, true)} />
-        <Toggle label="Keep on the ground" checked={autoGround} onChange={(v) => state().edit((d) => ({ model: { ...d.model, autoGround: v } }))} />
+        {target === 'model' && <Toggle label="Keep on the ground" checked={autoGround} onChange={(v) => state().edit((d) => ({ model: { ...d.model, autoGround: v } }))} />}
         <div className="row">
           <button onClick={addModelKey}>Add keyframe here</button>
           <button className="danger" disabled={!keys} onClick={clearModelKeys}>Clear motion ({keys})</button>

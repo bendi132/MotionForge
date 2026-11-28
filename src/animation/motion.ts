@@ -13,10 +13,40 @@ export function basePlacement(): Placement {
   return { position: [...model.position], rotation: toQuat(modelQuaternion(model.rotation)), scale: model.scale };
 }
 
+/** What the Motion tab is moving: the main model or one scene object. */
+export const motionTarget = (): string => {
+  const { ui, doc } = state();
+  const t = ui.motionTarget ?? 'model';
+  return t === 'model' || doc.props.some((p) => p.id === t) ? t : 'model';
+};
+
+const prop = (id: string) => state().doc.props.find((p) => p.id === id);
+
+export function targetKeys(t = motionTarget()): ModelKey[] {
+  const { doc } = state();
+  return t === 'model' ? doc.animation.modelKeys : prop(t)?.keys ?? [];
+}
+
+/** Resting placement of the target when it has no keys. */
+export function targetBase(t = motionTarget()): Placement {
+  const p = prop(t);
+  if (t === 'model' || !p) return basePlacement();
+  return { position: [...p.position], rotation: toQuat(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (p.rotationY * Math.PI) / 180)), scale: p.scale };
+}
+
+/** Replaces the keys of the target. */
+export function setTargetKeys(keys: ModelKey[], t = motionTarget()) {
+  state().edit((d) => (t === 'model'
+    ? { animation: { ...d.animation, modelKeys: keys } }
+    : { props: d.props.map((p) => (p.id === t ? { ...p, keys } : p)) }));
+}
+
 /** Placement at the playhead: keyframed motion if any, otherwise the base placement. */
 export function placementNow(): Placement {
   const { doc, ui } = state();
-  return sampleModel(doc.animation, ui.time) ?? basePlacement();
+  const t = motionTarget();
+  if (t === 'model') return sampleModel(doc.animation, ui.time) ?? basePlacement();
+  return sampleModel({ ...doc.animation, modelKeys: targetKeys(t) }, ui.time) ?? targetBase(t);
 }
 
 export const eulerDegrees = (q: Quat): Vec3 => {
@@ -32,11 +62,13 @@ const keyOf = (p: Placement, time: number): ModelKey => ({
 export function keyPlacement(p: Placement) {
   const { ui, edit } = state();
   const time = snapTime(ui.time);
-  edit((d) => {
-    let keys = d.animation.modelKeys;
-    if (!keys.length && time > 1 / 120) keys = insertKey(keys, keyOf(basePlacement(), 0));
-    return { animation: { ...d.animation, modelKeys: insertKey(keys, keyOf(p, time)) } };
-  }, 'model-key');
+  const t = motionTarget();
+  let keys = targetKeys(t);
+  if (!keys.length && time > 1 / 120) keys = insertKey(keys, keyOf(targetBase(t), 0));
+  keys = insertKey(keys, keyOf(p, time));
+  edit((d) => (t === 'model'
+    ? { animation: { ...d.animation, modelKeys: keys } }
+    : { props: d.props.map((x) => (x.id === t ? { ...x, keys } : x)) }), 'model-key');
 }
 
 /** Writes a placement: as a keyframe in Motion mode, otherwise into the model's base placement. */
@@ -53,11 +85,12 @@ export const patchPlacement = (patch: Partial<Placement>, keyed: boolean) => {
 export function addModelKey() {
   keyPlacement(placementNow());
   const { ui, setUI } = state();
-  setUI({ selectedKey: { track: 'model', time: snapTime(ui.time) } });
+  const t = motionTarget();
+  setUI({ selectedKey: { track: t === 'model' ? 'model' : `prop:${t}`, time: snapTime(ui.time) } });
 }
 
 export function clearModelKeys() {
-  state().edit((d) => ({ animation: { ...d.animation, modelKeys: [] } }));
+  setTargetKeys([]);
 }
 
 export interface MotionParams {
@@ -93,7 +126,7 @@ const rad = Math.PI / 180;
 export function generateMotion(p: MotionParams): ModelKey[] {
   const { doc } = state();
   const duration = doc.animation.duration;
-  const base = basePlacement();
+  const base = targetBase();
   const up = new Vector3(0, 1, 0);
   const front = frontVector(doc.rig.front);
   const qBase = new Quaternion(...base.rotation);
@@ -134,8 +167,8 @@ export function generateMotion(p: MotionParams): ModelKey[] {
 
 export function applyMotion(p: MotionParams) {
   const keys = generateMotion(p);
-  const { edit, setTime, setUI } = state();
-  edit((d) => ({ animation: { ...d.animation, modelKeys: keys } }));
+  const { setTime, setUI } = state();
+  setTargetKeys(keys);
   setTime(0);
   setUI({ playing: true, selectedKey: null });
 }

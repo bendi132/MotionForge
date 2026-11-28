@@ -1,0 +1,30 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+const page = await b.newPage({ viewport: { width: 1300, height: 800 } });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+await page.locator('nav.sidebar button', { hasText: 'Model' }).click();
+await page.getByRole('button', { name: 'Sample ant (rigged)' }).click();
+await page.waitForTimeout(2000);
+await page.evaluate(() => {
+  const st = window.__mf.store.getState();
+  const stl = 'solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nfacet normal 0 1 0\nouter loop\nvertex 0 0 0\nvertex 0 0 1\nvertex 1 0 0\nendloop\nendfacet\nfacet normal 1 0 0\nouter loop\nvertex 0 0 0\nvertex 0 1 0\nvertex 0 0 1\nendloop\nendfacet\nfacet normal 1 1 1\nouter loop\nvertex 1 0 0\nvertex 0 0 1\nvertex 0 1 0\nendloop\nendfacet\nendsolid';
+  st.addAsset({ id: 'a1', name: 'toothbrush.stl', kind: 'model', files: [{ name: 'toothbrush.stl', data: new TextEncoder().encode(stl) }] });
+  st.edit((d) => ({ props: [{ id: 'p1', assetId: 'a1', position: [0, 0, 0], rotationY: 0, scale: 0.5 }] }));
+});
+await page.waitForTimeout(1500);
+await page.locator('nav.sidebar button', { hasText: 'Motion' }).click();
+await page.locator('select').first().selectOption('p1');
+const key = async (t, x) => {
+  await page.evaluate((t) => window.__mf.store.getState().setTime(t), t);
+  await page.locator('.slider', { hasText: 'Move X' }).locator('input[type=range]').fill(String(x));
+};
+await key(0, 0); await key(2, 6);
+await page.waitForTimeout(500);
+const at = async (t) => { await page.evaluate((t) => window.__mf.store.getState().setTime(t), t); await page.waitForTimeout(500); return page.evaluate(() => { const o = window.__mf.engine.propRoot.children[0]; return o && +o.position.x.toFixed(2); }); };
+console.log('x at 0,1,2,', await at(0), await at(1), await at(2));
+console.log('keys', await page.evaluate(() => window.__mf.store.getState().doc.props[0].keys?.length), 'main keys', await page.evaluate(() => window.__mf.store.getState().doc.animation.modelKeys.length));
+console.log('timeline rows', await page.locator('.timeline .label').allTextContents());
+console.log('fatal', await page.getByText('Something went wrong').count(), 'errors', errs.length, errs.slice(0,2));
+await page.screenshot({ path: 'e2e/out/props.png' });
+await b.close();

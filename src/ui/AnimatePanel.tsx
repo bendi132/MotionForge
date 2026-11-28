@@ -54,8 +54,9 @@ function Walking() {
 export function SelectedKey() {
   const key = useStore((s) => s.ui.selectedKey);
   const anim = useStore((s) => s.doc.animation);
+  const props = useStore((s) => s.doc.props);
   if (!key) return null;
-  const list = key.track === 'model' ? anim.modelKeys : key.track === 'camera' ? anim.cameraKeys : key.track === 'all' ? Object.values(anim.tracks).flat() : anim.tracks[key.track] ?? [];
+  const list = key.track.startsWith('prop:') ? props.find((p) => p.id === key.track.slice(5))?.keys ?? [] : key.track === 'model' ? anim.modelKeys : key.track === 'camera' ? anim.cameraKeys : key.track === 'all' ? Object.values(anim.tracks).flat() : anim.tracks[key.track] ?? [];
   const hit = list.find((k) => Math.abs(k.time - key.time) < 1 / 120);
   if (!hit) return null;
   const bezier = hit.bezier ?? [0.42, 0, 0.58, 1];

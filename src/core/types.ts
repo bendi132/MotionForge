@@ -190,6 +190,8 @@ export interface SceneProp {
   position: Vec3;
   rotationY: number;
   scale: number;
+  /** Keyframed movement of this object (same format as the main model's motion keys). */
+  keys?: ModelKey[];
 }
 
 export interface RenderSettings {

@@ -31,6 +31,8 @@ export interface UIState {
   rigTool: RigTool;
   selectedBone: string | null;
   roleChain?: boolean;
+  /** What the Motion tab moves: 'model' or the id of a scene object. */
+  motionTarget?: string;
   time: number;
   playing: boolean;
   /** Pose changes that have not been stored in a keyframe yet. */
