@@ -9,6 +9,27 @@ import { SelectedKey, TravelSection } from './AnimatePanel';
 
 const rad = Math.PI / 180;
 
+function FadeSection() {
+  const fade = useStore((s) => s.doc.animation.fade);
+  const count = useStore((s) => s.model?.data.materials.length ?? 0);
+  const names = useStore((s) => s.model?.data.materials.map((m) => m.name || '') ?? []);
+  const duration = useStore((s) => s.doc.animation.duration);
+  if (!count) return null;
+  const f = fade ?? { material: 0, start: 0, end: Math.min(2, duration), from: 1, to: 0 };
+  const set = (patch: Partial<typeof f>) => state().edit((d) => ({ animation: { ...d.animation, fade: { ...f, ...patch } } }), 'fade');
+  return (
+    <Section title="Fade a material (peel the coating)">
+      <p className="hint">Make one material, for example the coating on a stone, fade out while the animation plays. Use it with the toothbrush motion.</p>
+      <Select<string> label="Material" value={String(f.material)} options={names.map((n, i) => [String(i), n || `Material ${i + 1}`] as [string, string])} onChange={(v) => set({ material: Number(v) })} />
+      <Slider label="Start (s)" min={0} max={duration} value={f.start} onChange={(start) => set({ start })} />
+      <Slider label="End (s)" min={0} max={duration} value={f.end} onChange={(end) => set({ end })} />
+      <Slider label="Opacity at start" min={0} max={1} value={f.from} onChange={(from) => set({ from })} />
+      <Slider label="Opacity at end" min={0} max={1} value={f.to} onChange={(to) => set({ to })} />
+      {fade && <button className="danger" onClick={() => state().edit((d) => ({ animation: { ...d.animation, fade: undefined } }))}>Remove fade</button>}
+    </Section>
+  );
+}
+
 export function MotionPanel() {
   useStore((s) => s.ui.time);
   useStore((s) => s.doc.animation.modelKeys);
@@ -70,6 +91,7 @@ export function MotionPanel() {
         <button className="wide primary" onClick={() => applyMotion(m)}><Route size={15} /> Generate motion</button>
         <p className="hint">Creates ordinary model keyframes over the whole animation length. Undo restores the previous motion.</p>
       </Section>
+      <FadeSection />
       <TravelSection />
     </>
   );

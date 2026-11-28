@@ -200,6 +200,15 @@ export class ModelView {
     });
   }
 
+  /** Temporary opacity of one material while an animation plays; setMaterials() restores it. */
+  setFade(index: number, opacity: number) {
+    const m = this.materials[index];
+    if (!m) return;
+    m.opacity = opacity;
+    const transparent = opacity < 0.999 || this.originals[index].transparent;
+    if (m.transparent !== transparent) { m.transparent = transparent; m.needsUpdate = true; }
+  }
+
   /** Colour overlay showing how strongly each vertex follows a bone. */
   showWeights(boneId: string | null, visible: boolean) {
     this.debug.visible = visible && !!this.weights;

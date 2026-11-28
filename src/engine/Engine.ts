@@ -354,7 +354,18 @@ export class Engine {
   }
 
   /** Positions model, bones, lights, environment and effects for one moment in time. */
+  private fading = false;
+
   private pose(time: number, pose: Pose, rest: boolean, drive: boolean) {
+    const fade = state().doc.animation.fade;
+    if (this.model && fade && !rest) {
+      const u = Math.min(1, Math.max(0, (time - fade.start) / Math.max(0.001, fade.end - fade.start)));
+      this.model.setFade(fade.material, fade.from + (fade.to - fade.from) * u);
+      this.fading = true;
+    } else if (this.model && this.fading) {
+      this.model.setMaterials(state().doc.materials);
+      this.fading = false;
+    }
     const doc = state().doc;
     this.deltas = computeDeltas(doc.rig.bones, rest ? {} : pose);
     this.model?.setPose(this.deltas);

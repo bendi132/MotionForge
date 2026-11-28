@@ -74,6 +74,8 @@ export interface AnimationData {
   /** Rigid movement of the whole model: gliding, turning, tumbling. */
   modelKeys: ModelKey[];
   travel: Travel;
+  /** Fades one material (for example a coating that is scraped off) between two times. */
+  fade?: { material: number; start: number; end: number; from: number; to: number };
 }
 
 export type FrontAxis = '+z' | '-z' | '+x' | '-x';
