@@ -207,6 +207,10 @@ export interface WaterSettings {
   /** How much one drop raises the liquid in a tube, in scene units. */
   dropRise: number;
   seed: number;
+  /** Let the water land on the main model (for example a stone) and run along it. Default on. */
+  flowOnModel?: boolean;
+  /** Changes when the user asks to scan the model's shape again. */
+  scan?: number;
   containers: WaterContainer[];
 }
 

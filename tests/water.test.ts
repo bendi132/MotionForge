@@ -46,3 +46,42 @@ describe('water simulation', () => {
     expect(sim.levels.get('tube')).toBeLessThanOrEqual(1.5);
   });
 });
+
+import { buildHeightField, heightAt, EMPTY } from '../src/scene/waterSim';
+
+/** A tilted slab: x from -1 to 1, top surface falling from y=1.0 at x=-1 to y=0.6 at x=1. */
+const slab = () => {
+  const pos = [-1, 1, -0.6, 1, 0.6, -0.6, 1, 0.6, 0.6, -1, 1, 0.6];
+  return buildHeightField(pos, [0, 1, 2, 0, 2, 3])!;
+};
+
+describe('height map', () => {
+  it('measures the top of the stone and is empty beside it', () => {
+    const f = slab();
+    expect(heightAt(f, 0, 0)).toBeGreaterThan(0.75);
+    expect(heightAt(f, 0, 0)).toBeLessThan(0.85);
+    expect(heightAt(f, 3, 0)).toBe(EMPTY);
+  });
+});
+
+describe('water on a stone', () => {
+  it('runs downhill, drips off the low edge and fills a tube below it', () => {
+    const f = slab();
+    const w = setup({
+      source: { kind: 'point', position: [-0.5, 1.6, 0] },
+      containers: [{ id: 'tube', position: [1.25, 0, 0], radius: 0.3, height: 1.2, level: 0 }],
+      dropRise: 0.02,
+    });
+    const sim = new WaterSim();
+    sim.advance(8, w, () => [-0.5, 1.6, 0], f);
+    expect(sim.levels.get('tube')!).toBeGreaterThan(0.02);
+  });
+
+  it('does not fill a tube that is behind the high edge', () => {
+    const f = slab();
+    const w = setup({ containers: [{ id: 'tube', position: [-1.3, 0, 0], radius: 0.2, height: 1.2, level: 0 }] });
+    const sim = new WaterSim();
+    sim.advance(8, w, () => [-0.5, 1.6, 0], f);
+    expect(sim.levels.get('tube')).toBe(0);
+  });
+});

@@ -83,6 +83,8 @@ function checkDoc(input: unknown): ProjectDoc {
       if (Array.isArray(given)) base[key] = given;
     } else if (given && typeof given === 'object') base[key] = { ...(value as object), ...given };
   }
+  // Optional parts that the default document does not contain.
+  if (source.water && typeof source.water === 'object') base.water = source.water;
   const doc = base as unknown as ProjectDoc;
   const finite = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
   if (!Array.isArray(doc.rig.bones) || doc.rig.bones.some((b) => !b.id || !finite(b.head) || !finite(b.tail))) {

@@ -40,6 +40,8 @@ export function WaterPanel() {
       <Slider label="Drops per second" min={0} max={40} step={1} digits={0} value={cur.rate} onChange={(rate) => set({ rate })} />
       <Slider label="Gravity" min={0} max={12} step={0.5} digits={1} value={cur.gravity} onChange={(gravity) => set({ gravity })} />
       <Slider label="Liquid per drop" min={0} max={0.1} step={0.005} digits={3} value={cur.dropRise} onChange={(dropRise) => set({ dropRise })} />
+      <Toggle label="Water runs over the main model (stone)" checked={cur.flowOnModel !== false} onChange={(flowOnModel) => set({ flowOnModel })} />
+      <button className="wide" onClick={() => set({ scan: (cur.scan ?? 0) + 1 })} title="Use this after you moved or resized the stone">Scan the model's shape again</button>
       <button className="wide" onClick={addTube}>Add test tube</button>
       {cur.containers.map((c) => (
         <div key={c.id} className="tube">
@@ -51,7 +53,7 @@ export function WaterPanel() {
           <button className="danger" onClick={() => set({ containers: cur.containers.filter((x) => x.id !== c.id) })}>Remove tube</button>
         </div>
       ))}
-      <p className="hint">Drops fall from the point or object, land on the floor, or fill the tubes and make ripples. Tubes reset to their starting level when you scrub back.</p>
+      <p className="hint">Drops land on the stone, run downhill along it and drip off its lowest edge. Put a tube under that edge. Drops also fill tubes and make ripples. Tubes reset to their starting level when you scrub back.</p>
     </Section>
   );
 }

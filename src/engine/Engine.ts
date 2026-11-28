@@ -13,9 +13,10 @@ import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import type { Pose, ProjectDoc, Vec3 } from '../core/types';
+import type { Pose, ProjectDoc, Vec3, WaterSettings } from '../core/types';
 import { samplePose, sampleModel } from '../animation/interpolate';
 import { WaterView } from '../scene/waterView';
+import { buildHeightField, type HeightField } from '../scene/waterSim';
 import { currentPose } from '../animation/actions';
 import { computeDeltas } from '../rig/skeleton';
 import { chainFromRoot } from '../rig/ik';
@@ -317,6 +318,36 @@ export class Engine {
 
   private textureKey = '';
   private water?: WaterView;
+  private field: HeightField | null = null;
+  private fieldKey = '';
+
+  /** Height map of the main model. It is scanned at the start of the animation and kept while it plays. */
+  private waterField(w: WaterSettings, time: number): HeightField | null {
+    const key = `${this.model ? 1 : 0}:${w.scan ?? 0}`;
+    if (this.field && key === this.fieldKey && time > 0.02) return this.field;
+    this.fieldKey = key;
+    const model = this.model;
+    if (!model) return (this.field = null);
+    const positions: number[] = [];
+    const index: number[] = [];
+    const v = new Vector3();
+    for (const mesh of this.raycastMeshes()) {
+      mesh.updateWorldMatrix(true, false);
+      const pos = mesh.geometry.getAttribute('position');
+      const base = positions.length / 3;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        positions.push(v.x, v.y, v.z);
+      }
+      const idx = mesh.geometry.getIndex();
+      if (idx) for (let i = 0; i < idx.count; i++) index.push(idx.getX(i) + base);
+      else for (let i = 0; i < pos.count; i++) index.push(base + i);
+    }
+    // Keep the same object when the shape did not change, so the simulation is not restarted for nothing.
+    const next = buildHeightField(positions, index);
+    const same = next && this.field && next.n === this.field.n && next.x0 === this.field.x0 && next.z0 === this.field.z0 && next.cell === this.field.cell && next.h.every((h, i) => h === this.field!.h[i]);
+    return same ? this.field : (this.field = next);
+  }
 
   /** Runs the water simulation for the current time (restarts when the time goes back). */
   private syncWater(time: number, rest: boolean) {
@@ -331,7 +362,7 @@ export class Engine {
       const placed = prop.keys?.length ? sampleModel({ ...doc.animation, modelKeys: prop.keys }, t) : null;
       return placed ? placed.position : prop.position;
     };
-    this.water.update(w, rest ? 0 : time, source);
+    this.water.update(w, rest ? 0 : time, source, w.flowOnModel === false ? null : this.waterField(w, time));
   }
 
   /** Positions every scene object: from its keyframes while animating, otherwise from its base placement. */

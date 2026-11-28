@@ -3,7 +3,7 @@ import {
   Quaternion, RingGeometry, Scene, SphereGeometry, Vector3,
 } from 'three';
 import type { WaterSettings } from '../core/types';
-import { MAX_DROPS, MAX_RINGS, RING_LIFE, WaterSim, type SourceAt } from './waterSim';
+import { MAX_DROPS, MAX_RINGS, RING_LIFE, WaterSim, type HeightField, type SourceAt } from './waterSim';
 
 /** Draws the water simulation: drops, glass tubes, the liquid inside them and small ripples. */
 export class WaterView {
@@ -23,10 +23,11 @@ export class WaterView {
   constructor(scene: Scene) {
     this.drops = new InstancedMesh(
       new SphereGeometry(1, 10, 8),
-      new MeshPhysicalMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.85, roughness: 0.05, clearcoat: 1 }),
+      new MeshPhysicalMaterial({ color: '#8fd0ff', emissive: '#2a6fa8', emissiveIntensity: 0.6, transparent: true, opacity: 0.9, roughness: 0.05, clearcoat: 1 }),
       MAX_DROPS,
     );
     this.drops.count = 0;
+    this.drops.frustumCulled = false;
     this.root.add(this.drops);
     for (let i = 0; i < MAX_RINGS; i++) {
       const mesh = new Mesh(
@@ -40,15 +41,17 @@ export class WaterView {
     scene.add(this.root);
   }
 
-  update(w: WaterSettings, time: number, source: SourceAt) {
+  update(w: WaterSettings, time: number, source: SourceAt, field: HeightField | null = null) {
     this.root.visible = true;
-    this.sim.advance(time, w, source);
+    this.sim.advance(time, w, source, field);
 
     const n = this.sim.drops.length;
     this.drops.count = n;
     this.sim.drops.forEach((d, i) => {
       this.p.set(d.x, d.y, d.z);
-      this.s.setScalar(d.splash ? 0.012 : 0.022);
+      // Drops sliding on the stone are flat blobs; falling drops are round.
+      if (d.surf) this.s.set(0.05, 0.016, 0.05);
+      else this.s.setScalar(d.splash ? 0.018 : 0.032);
       this.m.compose(this.p, this.q, this.s);
       this.drops.setMatrixAt(i, this.m);
     });
