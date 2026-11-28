@@ -116,6 +116,8 @@ export interface MaterialSettings {
   opacity: number;
   emissive: string;
   emissiveIntensity: number;
+  /** Id of an uploaded image (Assets tab) used as the colour texture of this part. */
+  textureId?: string | null;
 }
 
 export interface ModelTransform {

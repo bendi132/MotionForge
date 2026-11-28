@@ -177,9 +177,10 @@ export class Engine {
       this.updateBounds(doc);
       a.model = doc.model;
     }
-    if (a.materials !== doc.materials) {
+    if (a.materials !== doc.materials || this.envAssets !== assets) {
       this.model?.setMaterials(doc.materials);
       a.materials = doc.materials;
+      this.syncTextures(doc, assets);
     }
     if (this.model && (a.rig !== doc.rig || a.skin !== doc.skin)) {
       a.rig = doc.rig;
@@ -303,6 +304,24 @@ export class Engine {
         build();
       },
     );
+  }
+
+  private textureKey = '';
+
+  /** Puts each chosen image on its part; the image is decoded once and cached by asset id. */
+  private syncTextures(doc: ProjectDoc, assets: Asset[]) {
+    const wanted = Object.entries(doc.materials)
+      .filter(([, m]) => m.textureId)
+      .map(([i, m]) => `${i}:${m.textureId}`)
+      .join('|');
+    const model = this.model;
+    if (!model || wanted === this.textureKey) return;
+    this.textureKey = wanted;
+    for (const [i, m] of Object.entries(doc.materials)) {
+      const asset = assets.find((a) => a.id === m.textureId);
+      if (!asset) { model.setMap(Number(i), null); continue; }
+      this.texture(asset).then((t) => { if (this.model === model && this.textureKey === wanted) model.setMap(Number(i), t); });
+    }
   }
 
   private propLoading: Promise<unknown> = Promise.resolve();

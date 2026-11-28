@@ -1,5 +1,5 @@
 import {
-  Bone, BufferAttribute, Color, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh,
+  Bone, BufferAttribute, Color, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, Texture,
 } from 'three';
 import type { BoneData, MaterialSettings, ProjectDoc } from '../core/types';
 import type { ImportedModel } from '../model/loaders';
@@ -198,6 +198,14 @@ export class ModelView {
         m.needsUpdate = true;
       }
     });
+  }
+
+  /** Sets or clears the colour texture of one material. */
+  setMap(index: number, map: Texture | null) {
+    const m = this.materials[index];
+    if (!m) return;
+    m.map = map;
+    m.needsUpdate = true;
   }
 
   /** Temporary opacity of one material while an animation plays; setMaterials() restores it. */

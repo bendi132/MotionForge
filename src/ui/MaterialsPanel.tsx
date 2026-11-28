@@ -11,6 +11,7 @@ export function MaterialsPanel() {
   const [picked, setPicked] = useState('0');
   const originals = useMemo(() => model?.data.materials.map(materialSettings) ?? [], [model]);
   if (!model) return <p className="hint pad">Import a model to edit its materials.</p>;
+  const assets = useStore((s) => s.assets);
   const index = originals[Number(picked)] ? picked : '0';
   const m: MaterialSettings = overrides[index] ?? originals[Number(index)];
   const set = (patch: Partial<MaterialSettings>, merge?: string) =>
@@ -20,6 +21,12 @@ export function MaterialsPanel() {
       <Section title="Material">
         <Select label="Part" value={index} options={model.data.materials.map((x, i) => [String(i), x.name] as [string, string])} onChange={setPicked} />
         <ColorField label="Base color" value={m.color} onChange={(color) => set({ color }, 'color')} />
+        <Select
+          label="Image" value={m.textureId ?? ''}
+          options={[['', 'None'], ...assets.filter((x) => x.kind === 'image').map((x) => [x.id, x.name] as [string, string])]}
+          onChange={(textureId) => set({ textureId: textureId || null })}
+        />
+        {!assets.some((x) => x.kind === 'image') && <p className="hint">Upload a PNG or JPG in the Assets tab first, then choose it here.</p>}
         <Slider label="Roughness" min={0} max={1} value={m.roughness} onChange={(roughness) => set({ roughness }, 'rough')} />
         <Slider label="Metallic" min={0} max={1} value={m.metalness} onChange={(metalness) => set({ metalness }, 'metal')} />
         <Slider label="Opacity" min={0.05} max={1} value={m.opacity} onChange={(opacity) => set({ opacity }, 'opacity')} />
