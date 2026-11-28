@@ -30,6 +30,9 @@ import { Interaction } from './Interaction';
 const vec = (v: Vector3): Vec3 => [v.x, v.y, v.z];
 
 /** Owns the WebGL scene and keeps it in step with the application state. */
+/** True on phones and small touch tablets. */
+const MOBILE = typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 700);
+
 export class Engine {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -73,7 +76,7 @@ export class Engine {
 
   constructor(readonly container: HTMLElement) {
     this.renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
@@ -85,7 +88,7 @@ export class Engine {
     pmrem.dispose();
 
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
     this.sun.shadow.bias = -0.0002;
     this.sun.shadow.normalBias = 0.012;
     const s = this.sun.shadow.camera;
@@ -308,6 +311,11 @@ export class Engine {
 
   private textureKey = '';
 
+  /** Phones get fewer pixels. */
+  private pixelRatio() {
+    return Math.min(window.devicePixelRatio, MOBILE ? 1 : 1.75);
+  }
+
   /** Puts each chosen image on its part; the image is decoded once and cached by asset id. */
   private syncTextures(doc: ProjectDoc, assets: Asset[]) {
     const wanted = Object.entries(doc.materials)
@@ -416,8 +424,8 @@ export class Engine {
     }
 
     const fx = doc.effects;
-    this.ao.enabled = fx.ao;
-    this.bokeh.enabled = fx.dof;
+    this.ao.enabled = fx.ao && !MOBILE;
+    this.bokeh.enabled = fx.dof && !MOBILE;
     const uniforms = this.bokeh.uniforms as Record<string, { value: number }>;
     const focus = this.camera.position.distanceTo(this.orbit.target);
     uniforms.focus.value = focus;
@@ -482,7 +490,7 @@ export class Engine {
   resize() {
     if (this.exporting) return;
     const w = Math.max(2, this.container.clientWidth), h = Math.max(2, this.container.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(w, h);
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(w, h);
