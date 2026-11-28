@@ -172,3 +172,14 @@ export function applyMotion(p: MotionParams) {
   setTime(0);
   setUI({ playing: true, selectedKey: null });
 }
+
+/** Moves the main model or a scene object to a position (as a keyframe in Motion mode). */
+export function moveTarget(id: string, position: Vec3, keyed: boolean) {
+  const { edit, setUI } = state();
+  if (id === 'model') return writePlacement({ ...(keyed ? placementNow() : basePlacement()), position }, keyed);
+  if (keyed) {
+    setUI({ motionTarget: id });
+    return keyPlacement({ ...placementNow(), position });
+  }
+  edit((d) => ({ props: d.props.map((p) => (p.id === id ? { ...p, position } : p)) }), 'placement');
+}

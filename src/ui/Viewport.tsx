@@ -7,9 +7,9 @@ import { FileButton, MODEL_ACCEPT } from './controls';
 
 const HINTS: Partial<Record<string, string>> = {
   rig: 'Drag on the model to create bones · drag empty space to orbit',
-  model: 'Drag the model to turn it · drag empty space to orbit',
-  diatom: 'Drag the diatom to turn it · change the sliders to reshape it',
-  motion: 'Drag the model to rotate it (keyframed) · or use Generate motion',
+  model: 'Drag an object to move it (Move / Turn at the top) · drag empty space to orbit',
+  diatom: 'Drag the diatom to move it · switch to Turn to rotate it',
+  motion: 'Drag an object to move it, keyframed at the playhead · or use Generate motion',
   animate: 'Click a bone · drag its end to move the limb · then add a keyframe',
 };
 
@@ -47,6 +47,15 @@ export function Viewport() {
             <FileButton accept={MODEL_ACCEPT} onFiles={openFiles} className="primary">Import 3D Model</FileButton>
             <button onClick={() => openSample(true)}>Try the sample ant</button>
           </div>
+        </div>
+      )}
+      {model && !ui.preview && (ui.mode === 'model' || ui.mode === 'diatom' || ui.mode === 'motion') && (
+        <div className="drag-tool" role="group" aria-label="Drag tool">
+          {(['move', 'turn'] as const).map((t) => (
+            <button key={t} className={(ui.dragTool ?? 'move') === t ? 'on' : ''} onClick={() => state().setUI({ dragTool: t })}>
+              {t === 'move' ? 'Move' : 'Turn'}
+            </button>
+          ))}
         </div>
       )}
       {model && !ui.preview && (

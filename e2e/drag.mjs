@@ -1,0 +1,28 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+const page = await b.newPage({ viewport: { width: 1300, height: 800 } });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+await page.locator('nav.sidebar button', { hasText: 'Diatom' }).click();
+await page.getByRole('button', { name: /Create this diatom/ }).click();
+await page.waitForTimeout(2500);
+const pos = () => page.evaluate(() => window.__mf.store.getState().doc.model.position.map(v => +v.toFixed(2)));
+console.log('start', await pos());
+const box = await page.locator('canvas').first().boundingBox();
+const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+const drag = async (dx, dy) => { await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + dx / 2, cy + dy / 2, { steps: 4 }); await page.mouse.move(cx + dx, cy + dy, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(300); };
+await drag(120, 0);
+console.log('after right', await pos());
+await drag(0, -80);
+console.log('after up (on ground: moves away)', await pos());
+await page.evaluate(() => window.__mf.store.getState().edit((d) => ({ model: { ...d.model, autoGround: false } })));
+await drag(0, -80);
+console.log('after up (free)', await pos());
+// toggle to Turn
+await page.getByRole('button', { name: 'Turn' }).click();
+const before = await pos();
+await drag(80, 0);
+console.log('turn keeps position', JSON.stringify(before) === JSON.stringify(await pos()));
+console.log('fatal', await page.getByText('Something went wrong').count(), 'errors', errs.length, errs.slice(0,2));
+await page.screenshot({ path: 'e2e/out/drag.png' });
+await b.close();

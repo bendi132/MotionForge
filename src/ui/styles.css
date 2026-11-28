@@ -163,3 +163,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
   .slider { grid-template-columns: 90px minmax(0, 1fr) 40px; }
   button, input, select { min-height: 36px; }
 }
+
+.drag-tool { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; background: rgba(20,22,28,.85); border: 1px solid var(--line); border-radius: 10px; z-index: 5; }
+.drag-tool button { min-width: 64px; }
+.drag-tool button.on { background: var(--accent, #f0a040); color: #111; font-weight: 600; }

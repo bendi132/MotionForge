@@ -59,7 +59,7 @@ export class Engine {
   private ambient = new HemisphereLight();
   private point = new PointLight();
   private spot = new SpotLight();
-  private propRoot = new Group();
+  readonly propRoot = new Group();
   private propCache = new Map<string, Promise<Group>>();
   private textures = new Map<string, Promise<Texture>>();
   private interaction: Interaction;

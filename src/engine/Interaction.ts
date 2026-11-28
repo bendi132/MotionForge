@@ -1,11 +1,11 @@
-import { DoubleSide, Matrix4, Plane, Quaternion, Raycaster, Vector2, Vector3, type Material, type Side } from 'three';
+import { DoubleSide, Matrix4, Plane, Quaternion, Raycaster, Vector2, Vector3, type Material, type Object3D, type Side } from 'three';
 import type { BoneData, Pose, Vec3 } from '../core/types';
 import { applyPose, currentPose } from '../animation/actions';
 import { addBone, dragJoint } from '../rig/actions';
 import { limbChain, solveIK } from '../rig/ik';
 import { arr, poseOf, posedEnds, rotationOf, v3 } from '../rig/skeleton';
 import { state } from '../state/store';
-import { basePlacement, placementNow, writePlacement, motionTarget } from '../animation/motion';
+import { basePlacement, placementNow, writePlacement, motionTarget, moveTarget, targetBase } from '../animation/motion';
 import type { Engine } from './Engine';
 
 interface Pick {
@@ -24,6 +24,7 @@ type Drag =
   | { type: 'ik'; bone: string; plane: Plane; pose: Pose }
   | { type: 'fk' | 'move'; bone: string; plane: Plane; pose: Pose; grab: Vector3 }
   | { type: 'paint'; last: Vector3 | null }
+  | { type: 'shift'; x: number; y: number; id: string; p0: Vector3; keyed: boolean; flat: boolean; perPixel: number }
   | { type: 'spin'; x: number; y: number; q0: Quaternion; p0: Vector3; scale: number; keyed: boolean };
 
 const HANDLE_PX = 12;
@@ -169,8 +170,29 @@ export class Interaction {
   private down = (e: PointerEvent) => {
     if (e.button !== 0 || e.target !== this.engine.renderer.domElement) return;
     const { ui, doc, setUI, notify } = state();
-    // In Model and Motion mode, dragging the model itself turns it; dragging empty space orbits the camera.
-    if (!ui.preview && (ui.mode === 'model' || ui.mode === 'diatom' || ui.mode === 'motion') && state().model && (ui.mode !== 'motion' || motionTarget() === 'model')) {
+    // In Model, Diatom and Motion mode, dragging an object moves it (or turns it, see the toolbar); empty space orbits.
+    const editing = !ui.preview && (ui.mode === 'model' || ui.mode === 'diatom' || ui.mode === 'motion') && state().model;
+    if (editing && (ui.dragTool ?? 'move') === 'move') {
+      this.setRay(e);
+      this.engine.propRoot.updateMatrixWorld(true);
+      let id: string | null = null;
+      const propHit = this.ray.intersectObject(this.engine.propRoot, true)[0];
+      if (propHit) for (let o: Object3D | null = propHit.object; o && !id; o = o.parent) id = (o.userData.propId as string | undefined) ?? null;
+      if (!id && this.surface(e, false)) id = 'model';
+      if (!id) return;
+      const keyed = ui.mode === 'motion';
+      if (keyed) setUI({ motionTarget: id });
+      const p = id === 'model' ? (keyed ? placementNow() : basePlacement()) : keyed ? placementNow() : targetBase(id);
+      const camera = this.engine.camera;
+      const dist = camera.position.distanceTo(new Vector3(...p.position));
+      const perPixel = (2 * dist * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, this.engine.renderer.domElement.clientHeight);
+      state().beginGesture();
+      this.drag = { type: 'shift', x: e.clientX, y: e.clientY, id, p0: new Vector3(...p.position), keyed, flat: id === 'model' && doc.model.autoGround, perPixel };
+      this.active = true;
+      this.engine.orbit.enabled = false;
+      return;
+    }
+    if (editing && (ui.mode !== 'motion' || motionTarget() === 'model')) {
       if (this.surface(e, false)) {
         const keyed = ui.mode === 'motion';
         const p = keyed ? placementNow() : basePlacement();
@@ -284,6 +306,24 @@ export class Interaction {
         d.last = hit.surface;
         this.paint(hit.surface);
       }
+    } else if (d.type === 'shift') {
+      const camera = this.engine.camera;
+      camera.updateMatrixWorld();
+      const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+      const dx = (e.clientX - d.x) * d.perPixel;
+      const dy = (e.clientY - d.y) * d.perPixel;
+      const next = d.p0.clone().addScaledVector(right, dx);
+      if (d.flat) {
+        // On the ground: dragging up moves the object away from the viewer.
+        const away = new Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate();
+        away.y = 0;
+        if (away.lengthSq() < 1e-6) away.set(0, 0, -1);
+        next.addScaledVector(away.normalize(), -dy);
+        next.y = d.p0.y;
+      } else {
+        next.addScaledVector(new Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize(), -dy);
+      }
+      moveTarget(d.id, arr(next), d.keyed);
     } else if (d.type === 'spin') {
       const camera = this.engine.camera;
       camera.updateMatrixWorld();

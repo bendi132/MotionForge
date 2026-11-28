@@ -33,6 +33,8 @@ export interface UIState {
   roleChain?: boolean;
   /** What the Motion tab moves: 'model' or the id of a scene object. */
   motionTarget?: string;
+  /** What dragging an object in the viewport does. */
+  dragTool?: 'move' | 'turn';
   time: number;
   playing: boolean;
   /** Pose changes that have not been stored in a keyframe yet. */
