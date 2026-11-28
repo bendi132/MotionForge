@@ -1,0 +1,12 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+const page = await b.newPage({ viewport: { width: 1300, height: 800 } });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+await page.locator('nav.sidebar button', { hasText: 'Model' }).click();
+await page.getByRole('button', { name: 'Sample ant (rigged)' }).click();
+await page.waitForTimeout(2500);
+await page.locator('nav.sidebar button', { hasText: 'Motion' }).click();
+await page.waitForTimeout(1500);
+console.log('fade section', await page.getByText('Fade a material').count(), 'fatal', await page.getByText('Something went wrong').count(), 'errors', errs.length, errs.slice(0,2));
+await b.close();

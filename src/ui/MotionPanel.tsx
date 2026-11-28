@@ -11,8 +11,9 @@ const rad = Math.PI / 180;
 
 function FadeSection() {
   const fade = useStore((s) => s.doc.animation.fade);
-  const count = useStore((s) => s.model?.data.materials.length ?? 0);
-  const names = useStore((s) => s.model?.data.materials.map((m) => m.name || '') ?? []);
+  const materials = useStore((s) => s.model?.data.materials);
+  const count = materials?.length ?? 0;
+  const names = (materials ?? []).map((m) => m.name || '');
   const duration = useStore((s) => s.doc.animation.duration);
   if (!count) return null;
   const f = fade ?? { material: 0, start: 0, end: Math.min(2, duration), from: 1, to: 0 };
