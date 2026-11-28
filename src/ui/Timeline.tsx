@@ -2,7 +2,7 @@ import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronsLeft, ChevronsRight, Copy, Diamond, Pause, Play, Repeat, Rewind, Square, Trash2 } from 'lucide-react';
 import { addKeyframe, deleteKey, duplicateKey, jumpKey, moveKey, setDuration } from '../animation/actions';
 import { snapTime } from '../core/util';
-import { state, useStore } from '../state/store';
+import { propName, state, useStore } from '../state/store';
 import { TextField } from './controls';
 
 export function Timeline() {
@@ -54,7 +54,7 @@ export function Timeline() {
   const rows: { id: string; label: string; times: number[] }[] = [
     { id: 'all', label: 'All bones', times: summary },
     { id: 'model', label: 'Model motion', times: anim.modelKeys.map((k) => k.time) },
-    ...props.filter((p) => p.keys?.length).map((p) => ({ id: `prop:${p.id}`, label: assets.find((a) => a.id === p.assetId)?.name ?? 'Object', times: (p.keys ?? []).map((k) => k.time) })),
+    ...props.filter((p) => p.keys?.length).map((p) => ({ id: `prop:${p.id}`, label: propName(p, assets), times: (p.keys ?? []).map((k) => k.time) })),
     { id: 'camera', label: 'Camera', times: anim.cameraKeys.map((k) => k.time) },
     ...bones.filter((b) => anim.tracks[b.id]?.length || b.id === selectedBone).map((b) => ({ id: b.id, label: b.name, times: (anim.tracks[b.id] ?? []).map((k) => k.time) })),
   ];

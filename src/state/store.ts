@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Pose, ProjectDoc } from '../core/types';
+import type { Pose, ProjectDoc, SceneProp } from '../core/types';
 import { createDoc } from '../core/defaults';
 import type { ImportedModel, SourceFile } from '../model/loaders';
 import type { DiatomParams } from '../model/diatom';
@@ -199,3 +199,9 @@ export const useStore = create<State>((set, get) => ({
 }));
 
 export const state = () => useStore.getState();
+
+/** Display name of a scene object: a library organism or an uploaded model. */
+export function propName(p: SceneProp, assets: Asset[]): string {
+  if (p.bio) return p.bio.kind === 'merismopedia' ? 'Merismopedia colony' : `Oscillatoria (${p.bio.count})`;
+  return assets.find((a) => a.id === p.assetId)?.name ?? 'Object';
+}

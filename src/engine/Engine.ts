@@ -16,6 +16,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Pose, ProjectDoc, Vec3, WaterSettings } from '../core/types';
 import { samplePose, sampleModel } from '../animation/interpolate';
 import { WaterView } from '../scene/waterView';
+import { animateBio, bioFootprint, buildBio } from '../scene/organisms';
 import { buildHeightField, type HeightField } from '../scene/waterSim';
 import { currentPose } from '../animation/actions';
 import { computeDeltas } from '../rig/skeleton';
@@ -201,7 +202,7 @@ export class Engine {
     if (a.props !== doc.props) {
       a.props = doc.props;
       // Only reload objects when the list or the files change; moving or keyframing just repositions them.
-      const sig = doc.props.map((p) => `${p.id}:${p.assetId}`).join('|') + `#${assets.length}`;
+      const sig = doc.props.map((p) => `${p.id}:${p.assetId}:${p.bio ? JSON.stringify(p.bio) : ''}`).join('|') + `#${assets.length}`;
       if (sig !== this.propSig) {
         this.propSig = sig;
         this.rebuildProps(doc, assets);
@@ -318,6 +319,31 @@ export class Engine {
 
   private textureKey = '';
   private water?: WaterView;
+  /** Room taken up by library organisms at the current time, in world coordinates. */
+  private bio: { x: number; z: number; r: number; top: number }[] = [];
+
+  /**
+   * How far the main model must be raised so it passes over the library organisms instead of through them.
+   * Only the parts of the model that would touch an organism count, and the lift eases in near its edge.
+   */
+  private bioLift(matrix: Matrix4): number {
+    const points = this.bounds.points;
+    if (!this.bio.length || !points?.length) return 0;
+    const v = new Vector3();
+    const stride = Math.max(1, Math.floor(points.length / 3 / 700));
+    let lift = 0;
+    for (let i = 0; i < points.length; i += 3 * stride) {
+      v.set(points[i], points[i + 1], points[i + 2]).applyMatrix4(matrix);
+      for (const b of this.bio) {
+        if (v.y >= b.top) continue;
+        const d = Math.hypot(v.x - b.x, v.z - b.z);
+        if (d > b.r * 3) continue;
+        const t = Math.min(1, Math.max(0, 1 - (d - b.r) / (b.r * 2)));
+        lift = Math.max(lift, (b.top - v.y) * t * t * (3 - 2 * t));
+      }
+    }
+    return lift;
+  }
   private field: HeightField | null = null;
   private fieldKey = '';
 
@@ -368,6 +394,7 @@ export class Engine {
   /** Positions every scene object: from its keyframes while animating, otherwise from its base placement. */
   private placeProps(time: number, rest: boolean) {
     const { doc } = state();
+    this.bio = [];
     for (const o of this.propRoot.children) {
       const p = doc.props.find((x) => x.id === o.userData.propId);
       if (!p) continue;
@@ -380,6 +407,15 @@ export class Engine {
         o.position.set(...p.position);
         o.rotation.set(0, (p.rotationY * Math.PI) / 180, 0);
         o.scale.setScalar(p.scale);
+      }
+      if (p.bio) {
+        animateBio(o, rest ? 0 : time);
+        o.updateMatrixWorld(true);
+        const s = o.scale.x;
+        for (const f of bioFootprint(o)) {
+          const w = new Vector3(f.x, 0, f.z).applyMatrix4(o.matrixWorld);
+          this.bio.push({ x: w.x, z: w.z, r: f.r * s, top: o.position.y + f.top * s });
+        }
       }
     }
   }
@@ -411,6 +447,11 @@ export class Engine {
   private rebuildProps(doc: ProjectDoc, assets: Asset[]) {
     this.propLoading = Promise.all(
       doc.props.map(async (prop) => {
+        if (prop.bio) {
+          const bio = buildBio(prop.bio);
+          bio.userData.propId = prop.id;
+          return bio;
+        }
         const asset = assets.find((a) => a.id === prop.assetId);
         if (!asset) return null;
         let cached = this.propCache.get(asset.id);
@@ -421,7 +462,7 @@ export class Engine {
       }),
     ).then(
       (objects) => {
-        if (this.propSig !== doc.props.map((p) => `${p.id}:${p.assetId}`).join('|') + `#${assets.length}`) return;
+        if (this.propSig !== doc.props.map((p) => `${p.id}:${p.assetId}:${p.bio ? JSON.stringify(p.bio) : ''}`).join('|') + `#${assets.length}`) return;
         this.propRoot.clear();
         objects.forEach((o) => o && this.propRoot.add(o));
         this.dirty = true;
@@ -470,7 +511,10 @@ export class Engine {
     const doc = state().doc;
     this.deltas = computeDeltas(doc.rig.bones, rest ? {} : pose);
     this.model?.setPose(this.deltas);
-    this.modelRoot.matrix.copy(modelMatrix(doc, this.bounds, time, !rest));
+    const matrix = modelMatrix(doc, this.bounds, time, !rest);
+    const lift = this.bioLift(matrix);
+    if (lift > 0) matrix.premultiply(new Matrix4().makeTranslation(0, lift, 0));
+    this.modelRoot.matrix.copy(matrix);
     this.modelRoot.matrixWorldNeedsUpdate = true;
     this.overlayRoot.matrix.copy(this.modelRoot.matrix);
     this.overlayRoot.matrixWorldNeedsUpdate = true;

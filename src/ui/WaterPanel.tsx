@@ -1,6 +1,6 @@
 import type { Vec3, WaterContainer, WaterSettings } from '../core/types';
 import { uid } from '../core/util';
-import { state, useStore } from '../state/store';
+import { propName, state, useStore } from '../state/store';
 import { Section, Select, Slider, Toggle } from './controls';
 
 const DEFAULT: WaterSettings = {
@@ -26,7 +26,7 @@ export function WaterPanel() {
       <Select<string>
         label="Drips from"
         value={src.kind === 'prop' ? src.id : 'point'}
-        options={[['point', 'A fixed point'], ...props.map((p) => [p.id, assets.find((a) => a.id === p.assetId)?.name ?? 'Object'] as [string, string])]}
+        options={[['point', 'A fixed point'], ...props.map((p) => [p.id, propName(p, assets)] as [string, string])]}
         onChange={(v) => set({ source: v === 'point' ? { kind: 'point', position: [0.8, 1.6, 0] } : { kind: 'prop', id: v } })}
       />
       {src.kind === 'point' && (['X', 'Y', 'Z'] as const).map((n, i) => (

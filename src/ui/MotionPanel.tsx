@@ -3,7 +3,7 @@ import { Route } from 'lucide-react';
 import { addModelKey, applyMotion, clearModelKeys, defaultMotion, eulerDegrees, motionTarget, patchPlacement, placementNow, targetKeys, type MotionParams } from '../animation/motion';
 import type { Quat } from '../core/types';
 import { Quaternion, Euler } from 'three';
-import { state, useStore } from '../state/store';
+import { propName, state, useStore } from '../state/store';
 import { Section, Select, Slider, Toggle } from './controls';
 import { SelectedKey, TravelSection } from './AnimatePanel';
 
@@ -42,7 +42,7 @@ export function MotionPanel() {
   const keys = targetKeys(target).length;
   const targets: [string, string][] = [
     ['model', 'Main model'],
-    ...props.map((p, i) => [p.id, `${i + 1}. ${assets.find((a) => a.id === p.assetId)?.name ?? 'Object'}`] as [string, string]),
+    ...props.map((p, i) => [p.id, `${i + 1}. ${propName(p, assets)}`] as [string, string]),
   ];
   const autoGround = useStore((s) => s.doc.model.autoGround);
   const [m, setM] = useState<MotionParams>(defaultMotion());

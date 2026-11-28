@@ -214,9 +214,20 @@ export interface WaterSettings {
   containers: WaterContainer[];
 }
 
+/** A built-in organism from the library, drawn by the app instead of loaded from a file. */
+export interface BioSpec {
+  kind: 'merismopedia' | 'oscillatoria';
+  /** Oscillatoria: number of filaments. Merismopedia: cells per side divided by two. */
+  count: number;
+  /** Oscillatoria gliding speed in scene units per second (forwards, never turning). */
+  speed: number;
+  seed: number;
+}
+
 export interface SceneProp {
   id: string;
   assetId: string;
+  bio?: BioSpec;
   position: Vec3;
   rotationY: number;
   scale: number;

@@ -1,8 +1,8 @@
 import { Box, Image, Plus } from 'lucide-react';
 import { uid } from '../core/util';
-import type { SceneProp } from '../core/types';
+import type { BioSpec, SceneProp } from '../core/types';
 import { addAssets } from '../project/actions';
-import { state, useStore } from '../state/store';
+import { propName, state, useStore } from '../state/store';
 import { FileButton, Section, Slider } from './controls';
 
 export function AssetsPanel() {
@@ -20,6 +20,19 @@ export function AssetsPanel() {
           <Plus size={15} /> Add objects or images
         </FileButton>
         <p className="hint">Use your own 3D objects as props, and images as ground textures or backgrounds. Materials are saved in the Materials tab.</p>
+      </Section>
+      <Section title="Built-in organisms">
+        <p className="hint">Always available. Sized for the microscope scene (1 unit = 10 µm). Oscillatoria glides straight forward; models that cross them stay on top.</p>
+        {([
+          ['Merismopedia colony', { kind: 'merismopedia', count: 8, speed: 0, seed: 1 }, 0],
+          ['Oscillatoria filament', { kind: 'oscillatoria', count: 1, speed: 0.12, seed: 3 }, 0],
+          ['Oscillatoria group (6)', { kind: 'oscillatoria', count: 6, speed: 0.12, seed: 5 }, 0],
+        ] as [string, BioSpec, number][]).map(([name, bio]) => (
+          <div className="row item" key={name}>
+            <span className="grow">{name}</span>
+            <button onClick={() => state().edit((d) => ({ props: [...d.props, { id: uid('prop'), assetId: '', bio: { ...bio, seed: Math.floor(Math.random() * 9999) }, position: [0, 0, 0], rotationY: 0, scale: 1 }] }))}>Add to scene</button>
+          </div>
+        ))}
       </Section>
       <Section title={`3D objects (${group('model').length})`}>
         {group('model').map((a) => (
@@ -45,7 +58,7 @@ export function AssetsPanel() {
           {props.map((p) => (
             <div className="item" key={p.id}>
               <div className="row">
-                <span className="grow">{assets.find((a) => a.id === p.assetId)?.name}</span>
+                <span className="grow">{propName(p, assets)}</span>
                 <button className="danger" onClick={() => state().edit((d) => ({ props: d.props.filter((x) => x.id !== p.id) }))}>Remove</button>
               </div>
               {(['X', 'Y', 'Z'] as const).map((n, i) => (
@@ -55,6 +68,12 @@ export function AssetsPanel() {
                   setProp(p.id, { position }, n);
                 }} />
               ))}
+              {p.bio?.kind === 'oscillatoria' && (
+                <>
+                  <Slider label="Glide speed" min={0} max={1} step={0.01} digits={2} value={p.bio.speed} onChange={(speed) => setProp(p.id, { bio: { ...p.bio!, speed } }, 'g')} title="Units per second, straight ahead" />
+                  <Slider label="Filaments" min={1} max={16} step={1} digits={0} value={p.bio.count} onChange={(count) => setProp(p.id, { bio: { ...p.bio!, count } }, 'n')} />
+                </>
+              )}
               <Slider label="Turn °" min={-180} max={180} step={1} digits={0} value={p.rotationY} onChange={(rotationY) => setProp(p.id, { rotationY }, 'r')} />
               <Slider label="Scale" min={0.05} max={5} value={p.scale} onChange={(scale) => setProp(p.id, { scale }, 's')} />
             </div>
