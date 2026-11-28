@@ -184,6 +184,32 @@ export interface CameraSettings {
   orbitSpeed: number;
 }
 
+export interface WaterContainer {
+  id: string;
+  /** Centre of the bottom of the tube. */
+  position: Vec3;
+  radius: number;
+  height: number;
+  /** Current liquid height above the bottom. */
+  level: number;
+}
+
+export interface WaterSettings {
+  enabled: boolean;
+  /** Where drops come from: a fixed point, or an added object (e.g. the toothbrush tip). */
+  source: { kind: 'point'; position: Vec3 } | { kind: 'prop'; id: string };
+  /** Drops per second. */
+  rate: number;
+  /** Downward acceleration in scene units per second squared. */
+  gravity: number;
+  /** Height of the ground that drops land on. */
+  floor: number;
+  /** How much one drop raises the liquid in a tube, in scene units. */
+  dropRise: number;
+  seed: number;
+  containers: WaterContainer[];
+}
+
 export interface SceneProp {
   id: string;
   assetId: string;
@@ -214,6 +240,8 @@ export interface ProjectDoc {
   effects: EffectSettings;
   camera: CameraSettings;
   props: SceneProp[];
+  /** Water physics (drips, gravity, test tubes). Undefined means no water. */
+  water?: WaterSettings;
   savedMaterials: { name: string; settings: MaterialSettings }[];
   render: RenderSettings;
 }

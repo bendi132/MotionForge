@@ -15,6 +15,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Pose, ProjectDoc, Vec3 } from '../core/types';
 import { samplePose, sampleModel } from '../animation/interpolate';
+import { WaterView } from '../scene/waterView';
 import { currentPose } from '../animation/actions';
 import { computeDeltas } from '../rig/skeleton';
 import { chainFromRoot } from '../rig/ik';
@@ -315,6 +316,23 @@ export class Engine {
   }
 
   private textureKey = '';
+  private water?: WaterView;
+
+  /** Runs the water simulation for the current time (restarts when the time goes back). */
+  private syncWater(time: number, rest: boolean) {
+    const { doc } = state();
+    const w = doc.water;
+    if (!w?.enabled) return this.water?.hide();
+    this.water ??= new WaterView(this.scene);
+    const prop = w.source.kind === 'prop' ? doc.props.find((p) => w.source.kind === 'prop' && p.id === w.source.id) : undefined;
+    const source = (t: number) => {
+      if (w.source.kind === 'point') return w.source.position;
+      if (!prop) return null;
+      const placed = prop.keys?.length ? sampleModel({ ...doc.animation, modelKeys: prop.keys }, t) : null;
+      return placed ? placed.position : prop.position;
+    };
+    this.water.update(w, rest ? 0 : time, source);
+  }
 
   /** Positions every scene object: from its keyframes while animating, otherwise from its base placement. */
   private placeProps(time: number, rest: boolean) {
@@ -408,6 +426,7 @@ export class Engine {
 
   private pose(time: number, pose: Pose, rest: boolean, drive: boolean) {
     this.placeProps(time, rest);
+    this.syncWater(time, rest);
     const fade = state().doc.animation.fade;
     if (this.model && fade && !rest) {
       const u = Math.min(1, Math.max(0, (time - fade.start) / Math.max(0.001, fade.end - fade.start)));

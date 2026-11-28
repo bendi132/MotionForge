@@ -1,0 +1,15 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+const page = await b.newPage({ viewport: { width: 1300, height: 800 } });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle' });
+await page.locator('nav.sidebar button', { hasText: 'Diatom' }).click();
+await page.getByRole('button', { name: /Create this diatom/ }).click();
+await page.waitForTimeout(1500);
+await page.locator('nav.sidebar button', { hasText: 'Scene' }).click();
+await page.evaluate(() => window.__mf.store.getState().edit((d) => ({ water: { enabled: true, source: { kind: 'point', position: [0.8, 2.2, 0] }, rate: 20, gravity: 4, floor: 0, dropRise: 0.03, seed: 7, containers: [{ id: 't1', position: [0.8, 0, 0], radius: 0.25, height: 1.4, level: 0 }] } })));
+await page.evaluate(() => window.__mf.store.getState().setTime(3));
+await page.waitForTimeout(2000);
+await page.screenshot({ path: 'e2e/out/water.png' });
+console.log('level', await page.evaluate(() => window.__mf.store.getState().doc.water.containers[0].level), 'fatal', await page.getByText('Something went wrong').count(), 'errors', errs.length, errs.slice(0,2));
+await b.close();
