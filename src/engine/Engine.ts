@@ -414,6 +414,7 @@ export class Engine {
     for (const o of this.propRoot.children) {
       const p = doc.props.find((x) => x.id === o.userData.propId);
       if (!p) continue;
+      o.visible = rest || !p.visible || (time >= p.visible.from && time <= p.visible.until);
       const placed = !rest && p.keys?.length ? sampleModel({ ...doc.animation, modelKeys: p.keys }, time) : null;
       if (placed) {
         o.position.set(...placed.position);
@@ -548,6 +549,8 @@ export class Engine {
     if (lift > 0) matrix.premultiply(new Matrix4().makeTranslation(0, lift, 0));
     this.modelRoot.matrix.copy(matrix);
     this.modelRoot.matrixWorldNeedsUpdate = true;
+    const vis = doc.model.visible;
+    this.modelRoot.visible = rest || !vis || (time >= vis.from && time <= vis.until);
     this.overlayRoot.matrix.copy(this.modelRoot.matrix);
     this.overlayRoot.matrixWorldNeedsUpdate = true;
     this.environment?.update(time);

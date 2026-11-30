@@ -9,6 +9,26 @@ import { SelectedKey, TravelSection } from './AnimatePanel';
 
 const rad = Math.PI / 180;
 
+/** Show the chosen object only between two times; it disappears (or appears) at the set second. */
+function VisibilitySection() {
+  useStore((s) => s.ui.motionTarget);
+  const target = motionTarget();
+  const duration = useStore((s) => s.doc.animation.duration);
+  const vis = useStore((s) => (target === 'model' ? s.doc.model.visible : s.doc.props.find((p) => p.id === target)?.visible));
+  const set = (v: { from: number; until: number } | undefined) => state().edit((d) => (target === 'model'
+    ? { model: { ...d.model, visible: v } }
+    : { props: d.props.map((p) => (p.id === target ? { ...p, visible: v } : p)) }), 'visible');
+  const v = vis ?? { from: 0, until: duration };
+  return (
+    <Section title="Show only for a time (appear / disappear)">
+      <p className="hint">The chosen object is visible only between these seconds (in playback and export). Works for the main model and for added objects.</p>
+      <Slider label="Appears at (s)" min={0} max={duration} step={0.1} digits={1} value={v.from} onChange={(from) => set({ ...v, from })} />
+      <Slider label="Disappears at (s)" min={0} max={duration} step={0.1} digits={1} value={v.until} onChange={(until) => set({ ...v, until })} />
+      {vis && <button className="danger" onClick={() => set(undefined)}>Always show</button>}
+    </Section>
+  );
+}
+
 function FadeSection() {
   const fade = useStore((s) => s.doc.animation.fade);
   const materials = useStore((s) => s.model?.data.materials);
@@ -104,6 +124,7 @@ export function MotionPanel() {
         <button className="wide primary" onClick={() => applyMotion(m)}><Route size={15} /> Generate motion</button>
         <p className="hint">Creates ordinary model keyframes over the whole animation length. Undo restores the previous motion.</p>
       </Section>
+      <VisibilitySection />
       <FadeSection />
       <TravelSection />
     </>

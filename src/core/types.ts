@@ -125,6 +125,8 @@ export interface ModelTransform {
   rotation: Vec3;
   scale: number;
   autoGround: boolean;
+  /** Only shown between these seconds. Undefined means always. */
+  visible?: { from: number; until: number };
 }
 
 export interface EnvironmentSettings {
@@ -261,6 +263,8 @@ export interface SceneProp {
   scale: number;
   /** Keyframed movement of this object (same format as the main model's motion keys). */
   keys?: ModelKey[];
+  /** Only shown between these seconds. Undefined means always. */
+  visible?: { from: number; until: number };
 }
 
 export interface RenderSettings {
