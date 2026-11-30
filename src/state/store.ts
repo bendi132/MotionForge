@@ -5,7 +5,7 @@ import type { ImportedModel, SourceFile } from '../model/loaders';
 import type { DiatomParams } from '../model/diatom';
 import { clamp, uid } from '../core/util';
 
-export type Mode = 'model' | 'diatom' | 'rig' | 'animate' | 'motion' | 'scene' | 'materials' | 'camera' | 'assets' | 'assistant';
+export type Mode = 'model' | 'diatom' | 'rig' | 'animate' | 'motion' | 'scene' | 'text' | 'materials' | 'camera' | 'assets' | 'assistant';
 export type RigTool = 'select' | 'draw' | 'chain' | 'paint';
 
 export interface Asset {
@@ -40,6 +40,7 @@ export interface UIState {
   /** Pose changes that have not been stored in a keyframe yet. */
   edits: Pose;
   selectedKey: { track: string; time: number } | null;
+  selectedText: string | null;
   preview: boolean;
   gizmo: 'rotate' | 'translate' | 'none';
   drag: 'ik' | 'fk';
@@ -92,7 +93,7 @@ interface State {
 }
 
 const initialUI = (): UIState => ({
-  mode: 'model', rigTool: 'draw', selectedBone: null, time: 0, playing: false, edits: {}, selectedKey: null,
+  mode: 'model', rigTool: 'draw', selectedBone: null, time: 0, playing: false, edits: {}, selectedKey: null, selectedText: null,
   preview: false, gizmo: 'rotate', drag: 'ik', autoKey: false, keyScope: 'all', insideMesh: true, autoAttach: true,
   symmetry: false, showSkeleton: true, showWeights: false, brushRadius: 0.15, brushStrength: 0.5,
   exportOpen: false, busy: null, skinning: false, dirty: false,

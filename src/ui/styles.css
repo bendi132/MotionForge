@@ -167,3 +167,13 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .drag-tool { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; background: rgba(20,22,28,.85); border: 1px solid var(--line); border-radius: 10px; z-index: 5; }
 .drag-tool button { min-width: 64px; }
 .drag-tool button.on { background: var(--accent, #f0a040); color: #111; font-weight: 600; }
+
+/* Text lines: list in the Text panel and bars on the timeline */
+.text-list { display: flex; flex-direction: column; gap: 4px; }
+.text-list button { justify-content: space-between; text-align: left; }
+.text-list button.on { border-color: var(--accent); color: var(--accent); }
+.text-list small { color: var(--muted); margin-left: 8px; }
+.lane .span { position: absolute; top: 5px; bottom: 5px; border-radius: 4px; background: rgba(240, 163, 58, 0.25); border: 1px solid rgba(240, 163, 58, 0.7); cursor: pointer; }
+.lane .span.on { background: rgba(240, 163, 58, 0.5); border-color: var(--accent); }
+.shot { border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.lane .cut { position: absolute; top: 3px; bottom: 3px; width: 3px; margin-left: -1px; background: #5fb3ff; border-radius: 2px; }

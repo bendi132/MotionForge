@@ -9,6 +9,9 @@ export function Timeline() {
   const anim = useStore((s) => s.doc.animation);
   const bones = useStore((s) => s.doc.rig.bones);
   const props = useStore((s) => s.doc.props);
+  const texts = useStore((s) => s.doc.texts ?? []);
+  const shots = useStore((s) => s.doc.shots ?? []);
+  const selText = useStore((s) => s.ui.selectedText);
   const assets = useStore((s) => s.assets);
   const time = useStore((s) => s.ui.time);
   const playing = useStore((s) => s.ui.playing);
@@ -51,11 +54,13 @@ export function Timeline() {
   };
 
   const summary = [...new Set(Object.values(anim.tracks).flat().map((k) => Math.round(k.time * 1000) / 1000))];
-  const rows: { id: string; label: string; times: number[] }[] = [
+  const rows: { id: string; label: string; times: number[]; span?: [number, number]; marks?: [number, string][] }[] = [
     { id: 'all', label: 'All bones', times: summary },
     { id: 'model', label: 'Model motion', times: anim.modelKeys.map((k) => k.time) },
     ...props.filter((p) => p.keys?.length).map((p) => ({ id: `prop:${p.id}`, label: propName(p, assets), times: (p.keys ?? []).map((k) => k.time) })),
     { id: 'camera', label: 'Camera', times: anim.cameraKeys.map((k) => k.time) },
+    ...(shots.length ? [{ id: 'shots', label: 'Locations', times: [] as number[], marks: shots.map((x) => [x.start, x.name] as [number, string]) }] : []),
+    ...texts.map((t) => ({ id: `text:${t.id}`, label: `Text: ${t.text.split('\n')[0].slice(0, 14)}`, times: [], span: [t.start, t.start + t.duration] as [number, number] })),
     ...bones.filter((b) => anim.tracks[b.id]?.length || b.id === selectedBone).map((b) => ({ id: b.id, label: b.name, times: (anim.tracks[b.id] ?? []).map((k) => k.time) })),
   ];
   const step = d <= 6 ? 0.5 : d <= 15 ? 1 : d <= 40 ? 5 : 10;
@@ -88,7 +93,7 @@ export function Timeline() {
         <div className="labels">
           <div className="ruler" />
           {rows.map((r) => (
-            <div key={r.id} className={r.id === selectedBone ? 'label on' : 'label'} onClick={() => r.id !== 'all' && r.id !== 'camera' && r.id !== 'model' && !r.id.startsWith('prop:') && set({ selectedBone: r.id })}>{r.label}</div>
+            <div key={r.id} className={r.id === selectedBone ? 'label on' : 'label'} onClick={() => (r.id.startsWith('text:') ? set({ selectedText: r.id.slice(5) }) : r.id !== 'all' && r.id !== 'camera' && r.id !== 'model' && !r.id.startsWith('prop:') && set({ selectedBone: r.id }))}>{r.label}</div>
           ))}
         </div>
         <div className="lanes" ref={lanes} onPointerDown={scrub}>
@@ -97,6 +102,12 @@ export function Timeline() {
           </div>
           {rows.map((r) => (
             <div key={r.id} className="lane">
+              {r.marks?.map(([t, n]) => <i key={`m${t}${n}`} className="cut" style={{ left: pct(t) }} title={`${n}: ${t.toFixed(2)} s`} />)}
+              {r.span && (
+                <i className={`span ${selText === r.id.slice(5) ? 'on' : ''}`} title={`${r.label}: ${r.span[0].toFixed(2)} – ${r.span[1].toFixed(2)} s`}
+                  style={{ left: pct(r.span[0]), width: `${(Math.max(0, Math.min(d, r.span[1]) - r.span[0]) / d) * 100}%` }}
+                  onPointerDown={(e) => { e.stopPropagation(); set({ selectedText: r.id.slice(5) }); }} />
+              )}
               {r.times.filter((t) => t <= d + 1e-3).map((t) => (
                 <i
                   key={t}

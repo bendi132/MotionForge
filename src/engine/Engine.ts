@@ -16,6 +16,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Pose, ProjectDoc, Vec3, WaterSettings } from '../core/types';
 import { samplePose, sampleModel } from '../animation/interpolate';
 import { WaterView } from '../scene/waterView';
+import { TextView } from '../scene/textView';
+import { lookAt, type Look } from '../scene/shots';
 import { animateBio, bioFootprint, buildBio } from '../scene/organisms';
 import { buildHeightField, type HeightField } from '../scene/waterSim';
 import { currentPose } from '../animation/actions';
@@ -41,6 +43,9 @@ export class Engine {
   readonly scene = new Scene();
   readonly overlayScene = new Scene();
   readonly overlayRoot = new Group();
+  private textView = new TextView();
+  /** Text is drawn after the post-processing, so depth of field and bloom do not blur or blacken it. */
+  private textScene = new Scene();
   readonly modelRoot = new Group();
   readonly camera = new PerspectiveCamera(35, 16 / 9, 0.02, 600);
   readonly orbit: OrbitControls;
@@ -102,6 +107,7 @@ export class Engine {
     this.modelRoot.matrixAutoUpdate = false;
     this.overlayRoot.matrixAutoUpdate = false;
     this.scene.add(this.ambient, this.sun, this.sun.target, this.rim, this.rim.target, this.point, this.spot, this.spot.target, this.modelRoot, this.propRoot);
+    this.textScene.add(this.textView.root);
     this.overlayRoot.add(this.skeleton.group, this.gizmoProxy);
     this.overlayScene.add(this.overlayRoot);
 
@@ -193,12 +199,8 @@ export class Engine {
       a.skin = doc.skin;
       this.updateSkin(doc);
     }
-    if (a.environment !== doc.environment || this.envAssets !== assets) {
-      const changed = a.environment !== doc.environment;
-      a.environment = doc.environment;
-      this.envAssets = assets;
-      if (changed || doc.environment.groundTexture || doc.environment.backgroundImage) this.rebuildEnvironment(doc, assets);
-    }
+    this.syncLook(ui.time);
+    this.envAssets = assets;
     if (a.props !== doc.props) {
       a.props = doc.props;
       // Only reload objects when the list or the files change; moving or keyframing just repositions them.
@@ -207,10 +209,6 @@ export class Engine {
         this.propSig = sig;
         this.rebuildProps(doc, assets);
       } else this.dirty = true;
-    }
-    if (a.lighting !== doc.lighting) {
-      a.lighting = doc.lighting;
-      this.applyLighting(doc);
     }
     if (a.camera !== doc.camera || a.animation !== doc.animation || this.lastTime !== ui.time) this.syncCamera = true;
     a.camera = doc.camera;
@@ -221,6 +219,25 @@ export class Engine {
   }
 
   private envAssets: Asset[] | null = null;
+  private look: Look | null = null;
+  private lookAssets: Asset[] | null = null;
+  private lookLighting: unknown = null;
+
+  /** Applies the backdrop and lights of the location that is on screen at `time`. */
+  private syncLook(time: number): Look {
+    const { doc, assets } = state();
+    const look = lookAt(doc, time);
+    const envChanged = this.look?.environment !== look.environment;
+    const assetsChanged = this.lookAssets !== assets;
+    this.look = look;
+    this.lookAssets = assets;
+    if (envChanged || (assetsChanged && (look.environment.groundTexture || look.environment.backgroundImage))) this.rebuildEnvironment(look.environment, assets);
+    if (envChanged || this.lookLighting !== look.lighting) {
+      this.lookLighting = look.lighting;
+      this.applyLighting(look);
+    }
+    return look;
+  }
   private lastTime = -1;
 
   private updateSkin(doc: ProjectDoc) {
@@ -280,9 +297,8 @@ export class Engine {
     return t;
   }
 
-  private rebuildEnvironment(doc: ProjectDoc, assets: Asset[]) {
+  private rebuildEnvironment(e: Look['environment'], assets: Asset[]) {
     const version = ++this.envVersion;
-    const e = doc.environment;
     const find = (id: string | null) => assets.find((a) => a.id === id);
     const ground = find(e.groundTexture);
     const backdrop = find(e.backgroundImage);
@@ -297,7 +313,7 @@ export class Engine {
       this.scene.fog = this.environment.fog;
       this.scene.background = background ?? new Color(e.skyBottom);
       this.environment.group.getObjectByName('sky')!.visible = !background;
-      this.applyLighting(state().doc);
+      if (this.look) this.applyLighting(this.look);
       this.dirty = true;
     };
     if (!ground && !backdrop) {
@@ -420,6 +436,21 @@ export class Engine {
     }
   }
 
+  /** Text lines are placed in front of the camera after the camera has moved. */
+  private placeTexts(time: number) {
+    this.textView.sync(state().doc.texts ?? []);
+    this.textView.place(this.camera, time);
+  }
+
+  private drawText() {
+    if (!this.textView.root.children.length) return;
+    const r = this.renderer;
+    const auto = r.autoClear;
+    r.autoClear = false;
+    r.render(this.textScene, this.camera);
+    r.autoClear = auto;
+  }
+
   /** Phones get fewer pixels. */
   private pixelRatio() {
     return Math.min(window.devicePixelRatio, MOBILE ? 1 : 1.75);
@@ -471,7 +502,7 @@ export class Engine {
     );
   }
 
-  private applyLighting(doc: ProjectDoc) {
+  private applyLighting(doc: Look) {
     const l = doc.lighting;
     this.sun.color.set(l.sunColor);
     this.sun.intensity = l.sunIntensity;
@@ -497,6 +528,7 @@ export class Engine {
   private fading = false;
 
   private pose(time: number, pose: Pose, rest: boolean, drive: boolean) {
+    const look = this.syncLook(time);
     this.placeProps(time, rest);
     this.syncWater(time, rest);
     const fade = state().doc.animation.fade;
@@ -521,7 +553,7 @@ export class Engine {
     this.environment?.update(time);
 
     const subject = rest ? this.bounds.center.clone().applyMatrix4(this.modelRoot.matrix) : subjectAt(doc, this.bounds, time);
-    const l = doc.lighting;
+    const l = look.lighting;
     const az = (l.sunAzimuth * Math.PI) / 180, el = (l.sunElevation * Math.PI) / 180;
     const dir = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     this.sun.position.copy(subject).addScaledVector(dir, 15);
@@ -541,7 +573,7 @@ export class Engine {
       this.camera.updateProjectionMatrix();
     }
 
-    const fx = doc.effects;
+    const fx = look.effects;
     this.ao.enabled = fx.ao && !MOBILE;
     this.bokeh.enabled = fx.dof && !MOBILE;
     const uniforms = this.bokeh.uniforms as Record<string, { value: number }>;
@@ -594,8 +626,10 @@ export class Engine {
       this.skeleton.update(doc.rig.bones, this.deltas, ui.selectedBone, legs, 2);
     }
     this.interaction.placeGizmo(overlay);
+    this.placeTexts(ui.time);
 
     this.composer.render();
+    this.drawText();
     if (!ui.preview) {
       const auto = this.renderer.autoClear;
       this.renderer.autoClear = false;
@@ -697,7 +731,9 @@ export class Engine {
   renderFrame(time: number): HTMLCanvasElement {
     const doc = state().doc;
     this.pose(time, samplePose(doc.animation, time), false, true);
+    this.placeTexts(time);
     this.composer.render();
+    this.drawText();
     return this.renderer.domElement;
   }
 

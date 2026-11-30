@@ -224,6 +224,34 @@ export interface BioSpec {
   seed: number;
 }
 
+/** A line of text shown on screen between `start` and `start + duration` seconds. */
+export interface TextItem {
+  id: string;
+  text: string;
+  /** Name of an installed font family, e.g. "Georgia". */
+  font: string;
+  /** Height of the letters, in percent of the frame height. */
+  size: number;
+  color: string;
+  bold: boolean;
+  x: 'left' | 'center' | 'right';
+  y: 'top' | 'middle' | 'bottom';
+  start: number;
+  duration: number;
+  /** Seconds to fade in and out. */
+  fade: number;
+}
+
+/** From `start` seconds on, the video continues in another location (its own backdrop, light and effects). */
+export interface Shot {
+  id: string;
+  name: string;
+  start: number;
+  environment: EnvironmentSettings;
+  lighting: LightingSettings;
+  effects: EffectSettings;
+}
+
 export interface SceneProp {
   id: string;
   assetId: string;
@@ -255,6 +283,10 @@ export interface ProjectDoc {
   effects: EffectSettings;
   camera: CameraSettings;
   props: SceneProp[];
+  /** Text lines shown over the scene for a set time. */
+  texts: TextItem[];
+  /** Location changes after the opening location (which is `environment` / `lighting` / `effects`). */
+  shots: Shot[];
   /** Water physics (drips, gravity, test tubes). Undefined means no water. */
   water?: WaterSettings;
   savedMaterials: { name: string; settings: MaterialSettings }[];

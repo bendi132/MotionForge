@@ -17,6 +17,8 @@ export function createDoc(): ProjectDoc {
     effects: { ...ENVIRONMENTS.forest.effects },
     camera: { mode: 'free', position: [3.4, 2.1, 3.6], target: [0, 0.45, 0], fov: 35, orbitSpeed: 15 },
     props: [],
+    texts: [],
+    shots: [],
     savedMaterials: [],
     render: { resolution: '1080p', fps: 30, quality: 'good', duration: 4, filename: 'motionforge-animation' },
   };

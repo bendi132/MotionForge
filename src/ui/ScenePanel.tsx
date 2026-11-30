@@ -1,4 +1,5 @@
 import { WaterPanel } from './WaterPanel';
+import { ShotsPanel } from './ShotsPanel';
 import type { EffectSettings, EnvironmentSettings, LightingSettings } from '../core/types';
 import { BACKDROPS, ENVIRONMENTS, LIGHTING, lightingFor } from '../scene/presets';
 import { applyEnvironment } from '../scene/actions';
@@ -30,6 +31,7 @@ export function ScenePanel() {
           ))}
         </div>
       </Section>
+      <ShotsPanel />
       <WaterPanel />
       <Section title="Backdrop">
         <div className="swatches">

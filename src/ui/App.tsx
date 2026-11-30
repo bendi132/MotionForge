@@ -1,7 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import {
-  Bone, Box, Camera, Download, Eye, FilePlus, FolderOpen, Images, Microscope, Move3d, Mountain, Palette, Redo2, Route, Save, Sparkles, Undo2, Upload,
-} from 'lucide-react';
+  Bone, Box, Camera, Download, Eye, FilePlus, FolderOpen, Images, Microscope, Move3d, Mountain, Palette, Redo2, Route, Save, Sparkles, Undo2, Upload, Type } from 'lucide-react';
 import { addKeyframe, deleteKey } from '../animation/actions';
 import { deleteBones } from '../rig/actions';
 import { newProject, openFiles, saveProject } from '../project/actions';
@@ -15,6 +14,7 @@ import { MotionPanel } from './MotionPanel';
 import { RigPanel } from './RigPanel';
 import { AnimatePanel } from './AnimatePanel';
 import { ScenePanel } from './ScenePanel';
+import { TextPanel } from './TextPanel';
 import { MaterialsPanel } from './MaterialsPanel';
 import { CameraPanel } from './CameraPanel';
 import { AssetsPanel } from './AssetsPanel';
@@ -28,6 +28,7 @@ const MODES: [Mode, string, typeof Box, ComponentType][] = [
   ['animate', 'Animate', Move3d, AnimatePanel],
   ['motion', 'Motion', Route, MotionPanel],
   ['scene', 'Scene', Mountain, ScenePanel],
+  ['text', 'Text', Type, TextPanel],
   ['materials', 'Materials', Palette, MaterialsPanel],
   ['camera', 'Camera', Camera, CameraPanel],
   ['assets', 'Assets', Images, AssetsPanel],
