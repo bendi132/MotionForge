@@ -1,3 +1,4 @@
+import type { DiatomParams } from '../model/diatom';
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
 
@@ -258,6 +259,8 @@ export interface SceneProp {
   id: string;
   assetId: string;
   bio?: BioSpec;
+  /** A procedural diatom (see the Diatom tab) added as an extra object. */
+  diatom?: DiatomParams;
   position: Vec3;
   rotationY: number;
   scale: number;

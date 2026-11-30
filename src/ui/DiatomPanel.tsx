@@ -3,6 +3,7 @@ import { Microscope } from 'lucide-react';
 import { DIATOM_PRESETS, defaultDiatom, type DiatomParams } from '../model/diatom';
 import { createDiatom, updateDiatom } from '../project/actions';
 import { state, useStore } from '../state/store';
+import { uid } from '../core/util';
 import { QuickColor } from './MaterialsPanel';
 import { Section, Segmented, Select, Slider } from './controls';
 
@@ -37,6 +38,10 @@ export function DiatomPanel() {
         {!current && (
           <button className="primary wide" onClick={() => createDiatom(draft)}><Microscope size={15} /> Create this diatom</button>
         )}
+        <button className="wide" title="Adds this diatom to the scene as an extra object, next to the main model" onClick={() => {
+          state().edit((d) => ({ props: [...d.props, { id: uid('prop'), assetId: '', diatom: { ...draft }, position: [0, 0, 1.5 + d.props.length * 0.5], rotationY: 0, scale: 1 }] }));
+          state().notify('Diatom added as an extra object. Move it in the Motion tab or in the viewport.');
+        }}>Add as extra object</button>
         {current && <p className="hint">Changes are applied to the model on the screen. Rotation, motion and scene are kept.</p>}
         {current && (
           <div className="row">

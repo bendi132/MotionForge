@@ -18,6 +18,9 @@ import { samplePose, sampleModel } from '../animation/interpolate';
 import { WaterView } from '../scene/waterView';
 import { TextView } from '../scene/textView';
 import { lookAt, type Look } from '../scene/shots';
+import { buildDiatom } from '../model/diatom';
+
+const propKey = (p: ProjectDoc['props'][number]) => `${p.id}:${p.assetId}:${p.bio ? JSON.stringify(p.bio) : ''}${p.diatom ? JSON.stringify(p.diatom) : ''}`;
 import { animateBio, bioFootprint, buildBio } from '../scene/organisms';
 import { buildHeightField, type HeightField } from '../scene/waterSim';
 import { currentPose } from '../animation/actions';
@@ -204,7 +207,7 @@ export class Engine {
     if (a.props !== doc.props) {
       a.props = doc.props;
       // Only reload objects when the list or the files change; moving or keyframing just repositions them.
-      const sig = doc.props.map((p) => `${p.id}:${p.assetId}:${p.bio ? JSON.stringify(p.bio) : ''}`).join('|') + `#${assets.length}`;
+      const sig = doc.props.map(propKey).join('|') + `#${assets.length}`;
       if (sig !== this.propSig) {
         this.propSig = sig;
         this.rebuildProps(doc, assets);
@@ -479,6 +482,20 @@ export class Engine {
   private rebuildProps(doc: ProjectDoc, assets: Asset[]) {
     this.propLoading = Promise.all(
       doc.props.map(async (prop) => {
+        if (prop.diatom) {
+          const raw = buildDiatom(prop.diatom);
+          const box = new Box3().setFromObject(raw);
+          const size = box.getSize(new Vector3());
+          const k = 2 / Math.max(size.x, size.y, size.z, 1e-6);
+          raw.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+          const wrap = new Group();
+          wrap.add(raw);
+          wrap.scale.setScalar(k);
+          const holder = new Group();
+          holder.add(wrap);
+          holder.userData.propId = prop.id;
+          return holder;
+        }
         if (prop.bio) {
           const bio = buildBio(prop.bio);
           bio.userData.propId = prop.id;
@@ -494,7 +511,7 @@ export class Engine {
       }),
     ).then(
       (objects) => {
-        if (this.propSig !== doc.props.map((p) => `${p.id}:${p.assetId}:${p.bio ? JSON.stringify(p.bio) : ''}`).join('|') + `#${assets.length}`) return;
+        if (this.propSig !== doc.props.map(propKey).join('|') + `#${assets.length}`) return;
         this.propRoot.clear();
         objects.forEach((o) => o && this.propRoot.add(o));
         this.dirty = true;
