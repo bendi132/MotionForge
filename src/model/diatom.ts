@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
+import { BackSide, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type DiatomKind = 'pennate' | 'centric';
@@ -393,5 +393,10 @@ export function buildDiatom(p: DiatomParams): Group {
     group.add(inner);
   }
   group.add(mesh);
+  // A thin dark rim (inverted hull) so the outline of the shell reads clearly against the background.
+  const rim = new Mesh(mesh.geometry, new MeshBasicMaterial({ color: '#4d452d', side: BackSide, transparent: true, opacity: 0.55 }));
+  rim.name = 'Outline';
+  rim.scale.setScalar(1.012);
+  group.add(rim);
   return group;
 }
