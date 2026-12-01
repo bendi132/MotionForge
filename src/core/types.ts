@@ -240,6 +240,9 @@ export interface TextItem {
   italic?: boolean;
   x: 'left' | 'center' | 'right';
   y: 'top' | 'middle' | 'bottom';
+  /** Extra shift from the anchor, in percent of the frame height: right and up. */
+  ox?: number;
+  oy?: number;
   start: number;
   duration: number;
   /** Seconds to fade in and out. */

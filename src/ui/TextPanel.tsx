@@ -33,6 +33,8 @@ export function TextPanel() {
           <Toggle label="Bold" checked={sel.bold} onChange={(bold) => patchText(sel.id, { bold })} />
           <Toggle label="Italic" checked={!!sel.italic} onChange={(italic) => patchText(sel.id, { italic })} />
           <Select label="Horizontal" value={sel.x} options={[['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]} onChange={(x) => patchText(sel.id, { x })} />
+          <Slider label="Shift right (% of height)" min={-60} max={60} step={1} digits={0} value={sel.ox ?? 0} onChange={(ox) => patchText(sel.id, { ox }, 'textOx')} />
+          <Slider label="Shift up (% of height)" min={-60} max={60} step={1} digits={0} value={sel.oy ?? 0} onChange={(oy) => patchText(sel.id, { oy }, 'textOy')} />
           <Select label="Vertical" value={sel.y} options={[['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']]} onChange={(y) => patchText(sel.id, { y })} />
         </Section>
       )}

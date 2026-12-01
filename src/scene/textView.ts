@@ -113,7 +113,8 @@ export class TextView {
       const sw = it.w * k, sh = it.h * k;
       const cx = t.x === 'left' ? -W / 2 + sw / 2 + W * MARGIN : t.x === 'right' ? W / 2 - sw / 2 - W * MARGIN : 0;
       const cy = t.y === 'top' ? H / 2 - sh / 2 - H * MARGIN : t.y === 'bottom' ? -H / 2 + sh / 2 + H * MARGIN : 0;
-      this.tmp.copy(camera.position).addScaledVector(this.fwd, DISTANCE).addScaledVector(this.right, cx).addScaledVector(this.up, cy);
+      const cx2 = cx + ((t.ox ?? 0) / 100) * H, cy2 = cy + ((t.oy ?? 0) / 100) * H;
+      this.tmp.copy(camera.position).addScaledVector(this.fwd, DISTANCE).addScaledVector(this.right, cx2).addScaledVector(this.up, cy2);
       it.sprite.position.copy(this.tmp);
       it.sprite.scale.set(sw, sh, 1);
     }
