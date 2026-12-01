@@ -100,9 +100,10 @@ export function DiatomPanel() {
             <>
               {num('Slit width', 'rapheWidth', 0.003, 0.03, 0.001)}
               {num('Slit depth', 'rapheDepth', 0.1, 1)}
-              {num('Offset from centre', 'rapheShift', -0.3, 0.3)}
+              {num('Offset from centre', 'rapheShift', -0.95, 0.95, 0.01, 'About 0.9 puts the raphe on the keel at the margin, as in Nitzschia')}
               {num('Central nodule', 'nodule', 0, 2)}
               {num('Polar nodules', 'polarNodule', 0, 2)}
+              {num('Fibulae (keel dots)', 'fibulae', 0, 80, 1, 'Dots along the keel next to the raphe, as in Nitzschia')}
             </>
           )}
         </Section>

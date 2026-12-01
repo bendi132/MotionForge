@@ -44,6 +44,8 @@ export interface DiatomParams {
   rapheShift: number;
   nodule: number;
   polarNodule: number;
+  /** Nitzschia: dots (fibulae) along the keel next to the raphe, counted over the whole length. 0 is none. */
+  fibulae: number;
   /** Centric: radial ribs or pores around the disc. */
   ribs: number;
   /** Centric: concentric pore rows. */
@@ -58,7 +60,7 @@ export const defaultDiatom = (): DiatomParams => ({
   thickness: 0.55, roundness: 4, girdle: 0.25, bend: 0, sigmoid: 0,
   striae: 44, striaDepth: 0.7, striaDuty: 0.45, radiate: 0.35, poreStyle: 'lines', poreRows: 8,
   axialWidth: 0.06, centralArea: 0.12,
-  raphe: 'both', rapheWidth: 0.03, rapheDepth: 0.9, rapheShift: 0, nodule: 0.8, polarNodule: 0.6,
+  raphe: 'both', rapheWidth: 0.03, rapheDepth: 0.9, rapheShift: 0, nodule: 0.8, polarNodule: 0.6, fibulae: 0,
   ribs: 80, rows: 12, annulus: 0.1, dome: 0.1,
 });
 
@@ -72,7 +74,11 @@ export const DIATOM_PRESETS: Record<string, { label: string; params: DiatomParam
   },
   gyrosigma: {
     label: 'Gyrosigma (S-shaped)',
-    params: make({ name: 'Gyrosigma', width: 0.13, sideShape: 3, tipSharpness: 0.95, apexNeck: 0, sigmoid: 0.8, striae: 70, striaDepth: 0.6, radiate: 0, axialWidth: 0.05, centralArea: 0.05, thickness: 0.5 }),
+    params: make({ name: 'Gyrosigma', width: 0.085, sideShape: 2.1, tipSharpness: 1, apexNeck: 0, sigmoid: 1, striae: 70, striaDepth: 0.45, radiate: 0, axialWidth: 0.04, centralArea: 0.05, rapheWidth: 0.02, nodule: 0.5, polarNodule: 0.4, thickness: 0.45 }),
+  },
+  nitzschia: {
+    label: 'Nitzschia palea (keel with fibulae)',
+    params: make({ name: 'Nitzschia palea', width: 0.12, sideShape: 2.3, tipSharpness: 0.7, apexNeck: 0.32, apexHead: 0.1, striae: 72, striaDepth: 0.35, striaDuty: 0.4, radiate: 0, axialWidth: 0.03, centralArea: 0.02, raphe: 'both', rapheShift: 0.9, rapheWidth: 0.014, rapheDepth: 0.8, nodule: 0.2, polarNodule: 0.3, fibulae: 40, thickness: 0.5 }),
   },
   fragilaria: {
     label: 'Fragilaria (no raphe)',
@@ -237,6 +243,13 @@ function pennate(p: DiatomParams): BufferGeometry {
         let s = groove((x0 * p.striae) / 2, p.striaDuty);
         if (p.poreStyle === 'pores') s *= groove(((adt - axial) / Math.max(0.05, 1 - axial)) * p.poreRows + 0.5, p.striaDuty);
         d += s * mask * p.striaDepth;
+      }
+      if (p.fibulae && p.raphe !== 'none' && hasRaphe(side)) {
+        // A row of bright dots just inside the keel; the two central ones are set wider apart.
+        const sign = p.rapheShift >= 0 ? 1 : -1;
+        const tf = (p.rapheShift - sign * 0.11) - t;
+        const dots = groove((x * p.fibulae) / 2 + 0.5, 0.3) * Math.exp(-((tf / 0.05) ** 2)) * (1 - Math.exp(-((x / 0.04) ** 2))) * (1 - smooth(0.88, 0.93, ax));
+        d += dots * 1.1;
       }
       if (p.raphe !== 'none' && hasRaphe(side)) {
         d += Math.exp(-((adt / Math.max(0.01, p.rapheWidth)) ** 2)) * smooth(0.07, 0.11, ax) * (1 - smooth(0.87, 0.91, ax)) * edge * p.rapheDepth * 1.6;
