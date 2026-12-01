@@ -17,6 +17,7 @@ export function Viewport() {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState('');
   const model = useStore((s) => s.model);
+  const hasProps = useStore((s) => s.doc.props.length > 0);
   const ui = useStore((s) => s.ui);
   const bones = useStore((s) => s.doc.rig.bones.length);
   const notices = useStore((s) => s.notices);
@@ -39,7 +40,7 @@ export function Viewport() {
     <main className={ui.preview ? 'viewport preview' : 'viewport'}>
       <div className="canvas-host" ref={host} />
       {failed && <div className="empty"><h2>3D graphics are not available</h2><p>{failed}</p></div>}
-      {!model && !failed && (
+      {!model && !failed && !hasProps && (
         <div className="empty">
           <h2>Bring a model to life</h2>
           <p>Drop an STL, OBJ, GLB or GLTF file anywhere in this window.</p>
