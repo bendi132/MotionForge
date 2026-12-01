@@ -11,6 +11,7 @@ type Key = { [K in keyof DiatomParams]: DiatomParams[K] extends number ? K : nev
 
 export function DiatomPanel() {
   const current = useStore((s) => s.model?.diatom);
+  const hasModel = useStore((s) => !!s.model);
   const [draft, setDraft] = useState<DiatomParams>(current ?? defaultDiatom());
   const timer = useRef<number | undefined>(undefined);
   // Edit the diatom that is loaded, otherwise prepare a new one.
@@ -35,8 +36,9 @@ export function DiatomPanel() {
           onChange={(id) => id && change({ ...DIATOM_PRESETS[id].params })}
         />
         <Segmented<DiatomParams['kind']> value={draft.kind} onChange={(kind) => change({ kind })} options={[['pennate', 'Pennate'], ['centric', 'Centric']]} />
+        {!current && hasModel && <p className="hint">You already have a main model. <b>Add as extra object</b> keeps it and puts the diatom next to it; <b>Create this diatom</b> replaces it.</p>}
         {!current && (
-          <button className="primary wide" onClick={() => createDiatom(draft)}><Microscope size={15} /> Create this diatom</button>
+          <button className="primary wide" onClick={() => createDiatom(draft)}><Microscope size={15} /> Create this diatom (replaces main model)</button>
         )}
         <button className="wide" title="Adds this diatom to the scene as an extra object, next to the main model" onClick={() => {
           state().edit((d) => ({ props: [...d.props, { id: uid('prop'), assetId: '', diatom: { ...draft }, position: [0, 0, 1.5 + d.props.length * 0.5], rotationY: 0, scale: 1 }] }));

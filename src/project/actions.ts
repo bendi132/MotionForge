@@ -97,6 +97,8 @@ export async function openSample(rigged: boolean) {
 
 /** Starts a new project around a generated diatom. */
 export function createDiatom(params: DiatomParams) {
+  const { model } = state();
+  if (model && !model.diatom && !window.confirm('This replaces your main model with the diatom. To keep your model and add the diatom next to it, press Cancel and use "Add as extra object". Replace the main model?')) return;
   if (!confirmDiscard()) return;
   adopt(makeDiatomModel(params));
 }
