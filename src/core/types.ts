@@ -237,6 +237,7 @@ export interface TextItem {
   size: number;
   color: string;
   bold: boolean;
+  italic?: boolean;
   x: 'left' | 'center' | 'right';
   y: 'top' | 'middle' | 'bottom';
   start: number;

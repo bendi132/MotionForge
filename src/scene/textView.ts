@@ -52,7 +52,7 @@ export class TextView {
       return false;
     });
     for (const spec of texts) {
-      const sig = [spec.text, spec.font, spec.color, spec.bold].join('\u0001');
+      const sig = [spec.text, spec.font, spec.color, spec.bold, !!spec.italic].join('\u0001');
       let it = this.items.find((x) => x.id === spec.id);
       if (!it) {
         const canvas = document.createElement('canvas');
@@ -73,10 +73,11 @@ export class TextView {
   }
 
   private paint(it: Item) {
-    const { text, font, color, bold } = it.spec;
+    const { text, font, color, bold, italic } = it.spec;
+    const style = `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}`;
     const ctx = it.canvas.getContext('2d')!;
     const family = `"${font}", Arial, sans-serif`;
-    ctx.font = `${bold ? 'bold ' : ''}${FONT_PX}px ${family}`;
+    ctx.font = `${style}${FONT_PX}px ${family}`;
     const lines = (text || ' ').split('\n');
     const lh = FONT_PX * 1.25;
     const pad = FONT_PX * 0.2;
@@ -85,7 +86,7 @@ export class TextView {
     it.canvas.width = w;
     it.canvas.height = h;
     const c = it.canvas.getContext('2d')!;
-    c.font = `${bold ? 'bold ' : ''}${FONT_PX}px ${family}`;
+    c.font = `${style}${FONT_PX}px ${family}`;
     c.fillStyle = color;
     c.textAlign = 'center';
     c.textBaseline = 'middle';

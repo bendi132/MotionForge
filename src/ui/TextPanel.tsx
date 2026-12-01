@@ -31,6 +31,7 @@ export function TextPanel() {
           <Slider label="Size (% of frame height)" min={2} max={30} step={0.5} digits={1} value={sel.size} onChange={(size) => patchText(sel.id, { size }, 'textSize')} />
           <ColorField label="Colour" value={sel.color} onChange={(color) => patchText(sel.id, { color }, 'textColor')} />
           <Toggle label="Bold" checked={sel.bold} onChange={(bold) => patchText(sel.id, { bold })} />
+          <Toggle label="Italic" checked={!!sel.italic} onChange={(italic) => patchText(sel.id, { italic })} />
           <Select label="Horizontal" value={sel.x} options={[['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]} onChange={(x) => patchText(sel.id, { x })} />
           <Select label="Vertical" value={sel.y} options={[['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']]} onChange={(y) => patchText(sel.id, { y })} />
         </Section>
