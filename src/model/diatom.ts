@@ -1,4 +1,5 @@
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type DiatomKind = 'pennate' | 'centric';
 
@@ -46,6 +47,10 @@ export interface DiatomParams {
   polarNodule: number;
   /** Nitzschia: dots (fibulae) along the keel next to the raphe, counted over the whole length. 0 is none. */
   fibulae: number;
+  /** Brown-golden chloroplasts (fucoxanthin) seen through the glassy frustule. 0 is none. */
+  chloroplast: number;
+  /** 0 golden yellow, 1 deep brown. */
+  chloroTone: number;
   /** Centric: radial ribs or pores around the disc. */
   ribs: number;
   /** Centric: concentric pore rows. */
@@ -60,7 +65,7 @@ export const defaultDiatom = (): DiatomParams => ({
   thickness: 0.55, roundness: 4, girdle: 0.25, bend: 0, sigmoid: 0,
   striae: 44, striaDepth: 0.7, striaDuty: 0.45, radiate: 0.35, poreStyle: 'lines', poreRows: 8,
   axialWidth: 0.06, centralArea: 0.12,
-  raphe: 'both', rapheWidth: 0.03, rapheDepth: 0.9, rapheShift: 0, nodule: 0.8, polarNodule: 0.6, fibulae: 0,
+  raphe: 'both', rapheWidth: 0.03, rapheDepth: 0.9, rapheShift: 0, nodule: 0.8, polarNodule: 0.6, fibulae: 0, chloroplast: 0, chloroTone: 0.5,
   ribs: 80, rows: 12, annulus: 0.1, dome: 0.1,
 });
 
@@ -302,15 +307,91 @@ function centric(p: DiatomParams): BufferGeometry {
   });
 }
 
-/** A glassy, slightly golden frustule. */
+const widthAt = (p: DiatomParams, x: number) => {
+  const ax = Math.abs(x);
+  const base = Math.pow(Math.max(0, 1 - Math.pow(ax, clamp(p.sideShape, 1.2, 12))), clamp(p.tipSharpness, 0.4, 1.4));
+  return base * Math.max(0.15, 1 - p.apexNeck * gauss(ax, 0.78, 0.09) + p.apexHead * gauss(ax, 0.93, 0.05));
+};
+
+/** Two lobed plate chloroplasts lying along the girdle, as in Navicula. */
+function chloroPennate(p: DiatomParams): BufferGeometry {
+  const hw = p.width / 2;
+  const T0 = Math.max(0.05, p.thickness) * hw;
+  const G0 = Math.max(0.02, p.girdle) * T0;
+  const ni = 140, nj = 28;
+  const parts = [-1, 1].map((side) => assemble({
+    ni, nj, wrapI: false, wrapJ: true, collapse: { i0: true, i1: true }, scale: 0, depth: () => 0,
+    point(i, j) {
+      const u = (i / (ni - 1)) * 2 - 1, x = u * 0.84;
+      const wn = widthAt(p, x), s = Math.sqrt(wn);
+      const shift = p.bend * (x * x - 1 / 3) + p.sigmoid * 0.06 * Math.sin(Math.PI * x);
+      const taper = Math.sqrt(Math.max(0, 1 - u * u));
+      const lobe = 1 + 0.2 * Math.sin(u * 15 + side * 1.4) + 0.08 * Math.sin(u * 37 + side);
+      const a = (j / nj) * Math.PI * 2;
+      const rz = 0.3 * wn * hw * lobe * taper, ry = 0.5 * (G0 + T0) * s * taper;
+      const gap = side * (p.raphe !== 'none' ? 0.5 : 0.45) * wn * hw;
+      return [x * 0.5, ry * Math.sin(a), gap + shift + rz * Math.cos(a)];
+    },
+  }));
+  return mergeGeometries(parts, false)!;
+}
+
+/** A ring of small disc chloroplasts, as in centric diatoms. */
+function chloroCentric(p: DiatomParams): BufferGeometry {
+  const R = 0.5, T0 = Math.max(0.05, p.thickness) * R;
+  const parts: BufferGeometry[] = [];
+  const n = 22;
+  for (let k = 0; k < n; k++) {
+    const g = new SphereGeometry(1, 14, 9);
+    g.deleteAttribute('uv');
+    const r = R * (0.58 + 0.2 * (((k * 7) % 5) / 4)), a = (k / n) * Math.PI * 2 + 0.2 * Math.sin(k * 2.3);
+    const rad = R * (0.11 + 0.03 * Math.sin(k * 1.7));
+    g.scale(rad, 0.3 * T0, rad * 0.8);
+    g.rotateY(-a);
+    g.translate(r * Math.cos(a), 0.15 * T0 * Math.sin(k * 1.3), r * Math.sin(a));
+    parts.push(g);
+  }
+  return mergeGeometries(parts, false)!;
+}
+
+/** Colours the chloroplasts: golden to brown, mottled, a little darker where the plate is thin. */
+function tint(g: BufferGeometry, tone: number): BufferGeometry {
+  const gold = new Color('#7a4c08'), brown = new Color('#2a1403');
+  const base = gold.clone().lerp(brown, clamp(tone, 0, 1));
+  const pos = g.getAttribute('position');
+  const colors: number[] = [];
+  for (let v = 0; v < pos.count; v++) {
+    const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
+    const m = 0.5 + 0.5 * Math.sin(70 * x + 23 * z) * Math.sin(51 * z - 17 * y) + 0.25 * Math.sin(130 * x - 90 * z);
+    const f = 0.55 + 0.4 * clamp(m, 0, 1);
+    colors.push(base.r * f, base.g * f, base.b * f);
+  }
+  g.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  return g;
+}
+
+/** A glassy, slightly golden frustule, optionally with chloroplasts inside. */
 export function buildDiatom(p: DiatomParams): Group {
+  const chloro = clamp(p.chloroplast ?? 0, 0, 1);
   const mesh = new Mesh(
     p.kind === 'centric' ? centric(p) : pennate(p),
-    new MeshStandardMaterial({ name: 'Frustule', color: '#cdbf93', roughness: 0.35, metalness: 0.05 }),
+    new MeshStandardMaterial({
+      name: 'Frustule', color: chloro > 0 ? '#9c9170' : '#cdbf93', roughness: 0.35, metalness: 0.05,
+      transparent: chloro > 0, opacity: chloro > 0 ? 0.35 : 1, depthWrite: chloro <= 0,
+    }),
   );
   mesh.name = p.name || 'Diatom';
+  mesh.renderOrder = 1;
   const group = new Group();
   group.name = mesh.name;
+  if (chloro > 0) {
+    const inner = new Mesh(
+      tint(p.kind === 'centric' ? chloroCentric(p) : chloroPennate(p), p.chloroTone ?? 0.5),
+      new MeshStandardMaterial({ name: 'Chloroplast', color: '#ffffff', vertexColors: true, roughness: 0.55, metalness: 0 }),
+    );
+    inner.name = 'Chloroplast';
+    group.add(inner);
+  }
   group.add(mesh);
   return group;
 }

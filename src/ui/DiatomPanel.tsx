@@ -73,6 +73,11 @@ export function DiatomPanel() {
         {num('Girdle height', 'girdle', 0, 1)}
         {num('Box-likeness', 'roundness', 2, 8, 0.1)}
       </Section>
+      <Section title="Chloroplasts (fucoxanthin)">
+        <p className="hint">Golden-brown chloroplasts seen through the glassy shell. 0 hides them.</p>
+        {num('Chloroplast amount', 'chloroplast', 0, 1)}
+        {draft.chloroplast ? num('Tone (golden → brown)', 'chloroTone', 0, 1) : null}
+      </Section>
       <Section title={pennate ? 'Striae' : 'Ribs and pores'}>
         {pennate ? (
           <>
