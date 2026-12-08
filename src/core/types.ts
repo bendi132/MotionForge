@@ -140,6 +140,13 @@ export interface EnvironmentSettings {
   roughness: number;
   fog: number;
   particles: number;
+  /** Rainfall at full strength, 0 to 1. Rain is drawn as falling streaks; 0 or undefined means dry. */
+  rain?: number;
+  /** Second at which the rain begins and the seconds it takes to reach full strength. */
+  rainStart?: number;
+  rainRamp?: number;
+  /** Height of the surface where rain splashes appear. */
+  rainSplashY?: number;
   seed: number;
   groundTexture: string | null;
   backgroundImage: string | null;
@@ -268,6 +275,8 @@ export interface SceneProp {
   position: Vec3;
   rotationY: number;
   scale: number;
+  /** Picture props only: lay the picture flat on the ground instead of standing upright. */
+  flat?: boolean;
   /** Keyframed movement of this object (same format as the main model's motion keys). */
   keys?: ModelKey[];
   /** Only shown between these seconds. Undefined means always. */

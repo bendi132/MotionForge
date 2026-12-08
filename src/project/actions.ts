@@ -137,7 +137,7 @@ export async function openProject(file: File) {
 }
 
 export async function addAssets(files: File[]) {
-  const images = files.filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name));
+  const images = files.filter((f) => /\.(png|jpe?g|webp|svg)$/i.test(f.name));
   const model = files.find((f) => MODEL_EXTENSIONS.includes(extension(f.name)));
   await busy('Adding to the library…', async () => {
     const { addAsset, notify } = state();

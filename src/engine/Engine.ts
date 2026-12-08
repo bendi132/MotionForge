@@ -1,7 +1,7 @@
 import {
   ACESFilmicToneMapping, Box3, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, Matrix4, Mesh,
   Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Scene, SpotLight, SRGBColorSpace,
-  Texture, TextureLoader, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+  DoubleSide, MeshBasicMaterial, PlaneGeometry, Texture, TextureLoader, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
@@ -20,7 +20,7 @@ import { TextView } from '../scene/textView';
 import { lookAt, type Look } from '../scene/shots';
 import { buildDiatom } from '../model/diatom';
 
-const propKey = (p: ProjectDoc['props'][number]) => `${p.id}:${p.assetId}:${p.bio ? JSON.stringify(p.bio) : ''}${p.diatom ? JSON.stringify(p.diatom) : ''}`;
+const propKey = (p: ProjectDoc['props'][number]) => `${p.id}:${p.assetId}:${p.flat ? 'F' : ''}:${p.bio ? JSON.stringify(p.bio) : ''}${p.diatom ? JSON.stringify(p.diatom) : ''}`;
 import { animateBio, bioFootprint, buildBio } from '../scene/organisms';
 import { buildHeightField, type HeightField } from '../scene/waterSim';
 import { currentPose } from '../animation/actions';
@@ -289,7 +289,7 @@ export class Engine {
   private texture(asset: Asset): Promise<Texture> {
     let t = this.textures.get(asset.id);
     if (!t) {
-      const url = URL.createObjectURL(new Blob([asset.files[0].data.slice()]));
+      const url = URL.createObjectURL(new Blob([asset.files[0].data.slice()], { type: /\.svg$/i.test(asset.files[0].name) ? 'image/svg+xml' : undefined }));
       t = new TextureLoader().loadAsync(url).then((tex) => {
         tex.colorSpace = SRGBColorSpace;
         URL.revokeObjectURL(url);
@@ -503,6 +503,22 @@ export class Engine {
         }
         const asset = assets.find((a) => a.id === prop.assetId);
         if (!asset) return null;
+        if (asset.kind === 'image') {
+          const tex = await this.texture(asset);
+          const img = tex.image as { width: number; height: number };
+          const k = 2 / Math.max(img.width, img.height, 1);
+          const mat = new MeshBasicMaterial({ map: tex, transparent: true, side: DoubleSide, toneMapped: false, depthWrite: false, fog: false });
+          const plane = new Mesh(new PlaneGeometry(img.width * k, img.height * k), mat);
+          plane.renderOrder = 5;
+          const holder = new Group();
+          if (prop.flat) {
+            plane.rotation.x = -Math.PI / 2;
+            plane.position.y = 0.01;
+          } else plane.position.y = (img.height * k) / 2;
+          holder.add(plane);
+          holder.userData.propId = prop.id;
+          return holder;
+        }
         let cached = this.propCache.get(asset.id);
         if (!cached) this.propCache.set(asset.id, (cached = loadProp(asset.files)));
         const object = (await cached).clone();

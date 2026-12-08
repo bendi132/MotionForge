@@ -13,8 +13,8 @@ export function ScenePanel() {
   const env = (patch: Partial<EnvironmentSettings>, merge?: string) => state().edit((d) => ({ environment: { ...d.environment, ...patch } }), merge);
   const light = (patch: Partial<LightingSettings>, merge?: string) => state().edit((d) => ({ lighting: { ...d.lighting, ...patch } }), merge);
   const effect = (patch: Partial<EffectSettings>, merge?: string) => state().edit((d) => ({ effects: { ...d.effects, ...patch } }), merge);
-  const envSlider = (label: string, key: 'scale' | 'density' | 'roughness' | 'fog' | 'particles', min: number, max: number, step = 0.01) => (
-    <Slider label={label} min={min} max={max} step={step} digits={step < 0.01 ? 3 : 2} value={e[key]} onChange={(v) => env({ [key]: v }, key)} />
+  const envSlider = (label: string, key: 'scale' | 'density' | 'roughness' | 'fog' | 'particles' | 'rain' | 'rainStart' | 'rainRamp', min: number, max: number, step = 0.01) => (
+    <Slider label={label} min={min} max={max} step={step} digits={step < 0.01 ? 3 : 2} value={e[key] ?? (key === 'rainRamp' ? 4 : 0)} onChange={(v) => env({ [key]: v }, key)} />
   );
   const lightSlider = (label: string, key: 'sunIntensity' | 'sunAzimuth' | 'sunElevation' | 'ambient' | 'envIntensity' | 'rim' | 'point' | 'spot' | 'exposure' | 'shadowSoftness', min: number, max: number, step = 0.05) => (
     <Slider label={label} min={min} max={max} step={step} digits={step >= 1 ? 0 : 2} value={l[key]} onChange={(v) => light({ [key]: v }, key)} />
@@ -59,6 +59,9 @@ export function ScenePanel() {
         {envSlider('Terrain roughness', 'roughness', 0, 2)}
         {envSlider('Fog', 'fog', 0, 0.2, 0.001)}
         {envSlider('Particles', 'particles', 0, 1)}
+        {envSlider('Rain', 'rain', 0, 1)}
+        {(e.rain ?? 0) > 0 && envSlider('Rain starts at (s)', 'rainStart', 0, 120, 0.5)}
+        {(e.rain ?? 0) > 0 && envSlider('Rain builds up over (s)', 'rainRamp', 0.5, 30, 0.5)}
         <button className="wide" onClick={() => env({ seed: Math.floor(Math.random() * 10000) })}>New random layout</button>
       </Section>
       <Section title="Lighting">

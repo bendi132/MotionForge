@@ -2,6 +2,7 @@ import { Box, Image, Plus } from 'lucide-react';
 import { uid } from '../core/util';
 import type { BioSpec, SceneProp } from '../core/types';
 import { addAssets } from '../project/actions';
+import { BUILTIN_PICTURES, builtinAsset } from '../model/pictures';
 import { propName, state, useStore } from '../state/store';
 import { FileButton, Section, Slider } from './controls';
 
@@ -16,7 +17,7 @@ export function AssetsPanel() {
   return (
     <>
       <Section title="My library">
-        <FileButton accept=".stl,.obj,.mtl,.glb,.gltf,.bin,.png,.jpg,.jpeg,.webp" onFiles={addAssets} className="wide primary">
+        <FileButton accept=".stl,.obj,.mtl,.glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.svg" onFiles={addAssets} className="wide primary">
           <Plus size={15} /> Add objects or images
         </FileButton>
         <p className="hint">Use your own 3D objects as props, and images as ground textures or backgrounds. Materials are saved in the Materials tab.</p>
@@ -34,6 +35,18 @@ export function AssetsPanel() {
           </div>
         ))}
       </Section>
+      <Section title="Built-in pictures">
+        <p className="hint">Transparent illustration props that behave like models: move, turn, scale and keyframe them. Use "Lay flat" to put one on the ground.</p>
+        {BUILTIN_PICTURES.map((b) => (
+          <div className="row item" key={b.id}>
+            <Image size={15} /><span className="grow">{b.name.replace('.svg', '')}</span>
+            <button onClick={() => {
+              if (!assets.some((a) => a.id === b.id)) state().addAsset(builtinAsset(b));
+              state().edit((d) => ({ props: [...d.props, { id: uid('prop'), assetId: b.id, position: [0, 0, 0], rotationY: 0, scale: 1 }] }));
+            }}>Add to scene</button>
+          </div>
+        ))}
+      </Section>
       <Section title={`3D objects (${group('model').length})`}>
         {group('model').map((a) => (
           <div className="row item" key={a.id}>
@@ -46,6 +59,9 @@ export function AssetsPanel() {
         {group('image').map((a) => (
           <div className="item" key={a.id}>
             <div className="row"><Image size={15} /><span className="grow">{a.name}</span></div>
+            <div className="row">
+              <button onClick={() => state().edit((d) => ({ props: [...d.props, { id: uid('prop'), assetId: a.id, position: [0, 0, 0], rotationY: 0, scale: 1 }] }))}>Add to scene as object</button>
+            </div>
             <div className="row">
               <button className={env.groundTexture === a.id ? 'on' : ''} onClick={() => setEnv({ groundTexture: env.groundTexture === a.id ? null : a.id })}>Ground texture</button>
               <button className={env.backgroundImage === a.id ? 'on' : ''} onClick={() => setEnv({ backgroundImage: env.backgroundImage === a.id ? null : a.id })}>Background</button>
@@ -73,6 +89,9 @@ export function AssetsPanel() {
                   <Slider label="Glide speed" min={0} max={1} step={0.01} digits={2} value={p.bio.speed} onChange={(speed) => setProp(p.id, { bio: { ...p.bio!, speed } }, 'g')} title="Units per second, straight ahead" />
                   <Slider label="Filaments" min={1} max={16} step={1} digits={0} value={p.bio.count} onChange={(count) => setProp(p.id, { bio: { ...p.bio!, count } }, 'n')} />
                 </>
+              )}
+              {assets.find((a) => a.id === p.assetId)?.kind === 'image' && (
+                <div className="row"><button className={p.flat ? 'on' : ''} onClick={() => setProp(p.id, { flat: !p.flat }, 'f')}>Lay flat on the ground</button></div>
               )}
               <Slider label="Turn °" min={-180} max={180} step={1} digits={0} value={p.rotationY} onChange={(rotationY) => setProp(p.id, { rotationY }, 'r')} />
               <Slider label="Scale" min={0.05} max={5} value={p.scale} onChange={(scale) => setProp(p.id, { scale }, 's')} />

@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BackSide, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide,
+  AdditiveBlending, BackSide, BoxGeometry, BufferGeometry, LineBasicMaterial, LineSegments, Matrix4, MeshBasicMaterial, Quaternion, RingGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide,
   Float32BufferAttribute, FogExp2, Group, IcosahedronGeometry, InstancedMesh, Material, Mesh,
   MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Points, PointsMaterial,
   RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, TorusGeometry,
@@ -392,6 +392,65 @@ export function buildEnvironment(s: EnvironmentSettings, custom: { ground?: Text
         p.setXYZ(i, x + Math.sin(t * speed * 0.6 + phase) * 0.25, (y + t * rise) % 8, z + Math.cos(t * speed * 0.5 + phase) * 0.25);
       });
       p.needsUpdate = true;
+    });
+  }
+
+  // Rain: thin streaks falling through a box around the scene. The count and opacity follow the strength at time t.
+  if ((s.rain ?? 0) > 0) {
+    const N = 16000, H = 11, W = 30;
+    const drops = Array.from({ length: N }, () => [(random() - 0.5) * W, random() * H, (random() - 0.5) * W, 11 + random() * 5]);
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(new Float32Array(N * 6), 3));
+    const mat = new LineBasicMaterial({ color: '#d5dde6', transparent: true, opacity: 0.4, depthWrite: false });
+    const lines = new LineSegments(g, mat);
+    lines.frustumCulled = false;
+    world.add(lines);
+    const start = s.rainStart ?? 0, ramp = Math.max(0.1, s.rainRamp ?? 4);
+    updates.push((t) => {
+      const k = Math.min(1, Math.max(0, (t - start) / ramp));
+      const strength = (s.rain ?? 0) * k * k * (3 - 2 * k);
+      g.setDrawRange(0, Math.round(N * strength) * 2);
+      mat.opacity = 0.12 + 0.26 * strength;
+      if (strength <= 0) return;
+      const p = g.getAttribute('position');
+      for (let i = 0; i < N; i++) {
+        const [x, y, z, speed] = drops[i];
+        const fall = (y - t * speed) % H;
+        const yy = fall < 0 ? fall + H : fall;
+        const wind = 0.18, len = 0.3 + speed * 0.02;
+        p.setXYZ(i * 2, x + yy * wind, yy, z);
+        p.setXYZ(i * 2 + 1, x + (yy + len) * wind, yy + len, z);
+      }
+      p.needsUpdate = true;
+    });
+  }
+
+  // Rain splashes: small rings that widen and fade where drops hit the ground, with random phases.
+  if ((s.rain ?? 0) > 0) {
+    const SN = 260, W = 30;
+    const ring = new RingGeometry(0.045, 0.065, 16).rotateX(-Math.PI / 2);
+    const rmat = new MeshBasicMaterial({ color: '#e6f1fa', transparent: true, opacity: 0.3, depthWrite: false });
+    const rings = new InstancedMesh(ring, rmat, SN);
+    rings.frustumCulled = false;
+    const spots = Array.from({ length: SN }, () => ({ x: (random() - 0.5) * W, z: (random() - 0.5) * W, phase: random(), rate: 1.6 + random() * 1.2, size: 0.6 + random() * 0.8 }));
+    world.add(rings);
+    const start = s.rainStart ?? 0, ramp = Math.max(0.1, s.rainRamp ?? 4);
+    const m = new Matrix4(), q = new Quaternion(), v = new Vector3(), sc = new Vector3();
+    updates.push((t) => {
+      const k = Math.min(1, Math.max(0, (t - start) / ramp));
+      const strength = (s.rain ?? 0) * k * k * (3 - 2 * k);
+      rings.visible = strength > 0;
+      rmat.opacity = 0.12 + 0.3 * strength;
+      if (strength <= 0) return;
+      spots.forEach((sp, i) => {
+        const ph = (sp.phase + t * sp.rate) % 1;
+        const grow = ph < 0.9 ? ph / 0.9 : 0;
+        v.set(sp.x, s.rainSplashY ?? 0.02, sp.z);
+        sc.setScalar(Math.max(0.0001, sp.size * (0.15 + 0.85 * grow)));
+        m.compose(v, q, sc);
+        rings.setMatrixAt(i, m);
+      });
+      rings.instanceMatrix.needsUpdate = true;
     });
   }
 
