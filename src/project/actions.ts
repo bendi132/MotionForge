@@ -73,6 +73,7 @@ export async function openFiles(files: File[]) {
   const project = files.find((f) => f.name.toLowerCase().endsWith(PROJECT_EXTENSION));
   if (project) return openProject(project);
   if (!files.some((f) => MODEL_EXTENSIONS.includes(extension(f.name)))) {
+    if (files.every((f) => /\.(png|jpe?g|webp|svg)$/i.test(f.name))) return addAssets(files);
     return state().notify('Unsupported file. Import STL, OBJ (+MTL and textures), GLB or GLTF, or open an .mforge project.', 'error');
   }
   if (!confirmDiscard()) return;
@@ -151,6 +152,9 @@ export async function addAssets(files: File[]) {
     }
     if (!added.length) return notify('Add a 3D model (STL, OBJ, GLB, GLTF) or a PNG, JPEG or WebP image.', 'warn');
     added.forEach(addAsset);
+    // Pictures go straight into the scene as objects, like the built-in arrows.
+    const pics = added.filter((a) => a.kind === 'image');
+    if (pics.length) state().edit((d) => ({ props: [...d.props, ...pics.map((a, i) => ({ id: uid('prop'), assetId: a.id, position: [i * 1.2, 0, 0] as [number, number, number], rotationY: 0, scale: 1 }))] }));
     notify(`Added ${added.length} item(s) to the library.`);
   });
 }

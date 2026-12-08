@@ -108,4 +108,4 @@ export function FileButton(props: { accept: string; onFiles: (f: File[]) => void
   );
 }
 
-export const MODEL_ACCEPT = '.stl,.obj,.mtl,.glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.mforge';
+export const MODEL_ACCEPT = '.stl,.obj,.mtl,.glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.svg,.mforge';

@@ -60,7 +60,7 @@ export function AssetsPanel() {
           <div className="item" key={a.id}>
             <div className="row"><Image size={15} /><span className="grow">{a.name}</span></div>
             <div className="row">
-              <button onClick={() => state().edit((d) => ({ props: [...d.props, { id: uid('prop'), assetId: a.id, position: [0, 0, 0], rotationY: 0, scale: 1 }] }))}>Add to scene as object</button>
+              <button className="primary" onClick={() => state().edit((d) => ({ props: [...d.props, { id: uid('prop'), assetId: a.id, position: [0, 0, 0], rotationY: 0, scale: 1 }] }))}>Add to scene</button>
             </div>
             <div className="row">
               <button className={env.groundTexture === a.id ? 'on' : ''} onClick={() => setEnv({ groundTexture: env.groundTexture === a.id ? null : a.id })}>Ground texture</button>
