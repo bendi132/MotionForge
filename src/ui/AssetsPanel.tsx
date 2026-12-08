@@ -93,6 +93,9 @@ export function AssetsPanel() {
               {assets.find((a) => a.id === p.assetId)?.kind === 'image' && (
                 <div className="row"><button className={p.flat ? 'on' : ''} onClick={() => setProp(p.id, { flat: !p.flat }, 'f')}>Lay flat on the ground</button></div>
               )}
+              {assets.find((a) => a.id === p.assetId)?.kind === 'image' && (
+                <Slider label="Length" min={0.1} max={6} step={0.05} digits={2} value={p.stretch ?? 1} onChange={(stretch) => setProp(p.id, { stretch }, 'l')} title="Stretches only the length; Scale changes everything together" />
+              )}
               <Slider label="Turn °" min={-180} max={180} step={1} digits={0} value={p.rotationY} onChange={(rotationY) => setProp(p.id, { rotationY }, 'r')} />
               <Slider label="Scale" min={0.05} max={5} value={p.scale} onChange={(scale) => setProp(p.id, { scale }, 's')} />
             </div>

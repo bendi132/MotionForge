@@ -277,6 +277,8 @@ export interface SceneProp {
   scale: number;
   /** Picture props only: lay the picture flat on the ground instead of standing upright. */
   flat?: boolean;
+  /** Picture props only: stretches the picture along its length (its x axis) without changing its thickness. 1 = original. */
+  stretch?: number;
   /** Keyframed movement of this object (same format as the main model's motion keys). */
   keys?: ModelKey[];
   /** Only shown between these seconds. Undefined means always. */
