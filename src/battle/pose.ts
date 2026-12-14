@@ -23,12 +23,14 @@ export function rootMatrix(b: Body): Matrix4 {
 }
 
 function walk(p: Pose, b: Body, run = false) {
-  const phase = (b.walked / (run ? 1.3 : 1.05)) * Math.PI * 2;
-  const a = (run ? 0.75 : 0.48) * b.walking;
+  // A run takes longer strides, swings the legs wider and folds the knees right up.
+  const phase = (b.walked / (run ? 2 : 1.05)) * Math.PI * 2;
+  const a = (run ? 1 : 0.48) * b.walking;
+  const fold = (run ? 1.7 : 0.8) * b.walking;
   p.legL = Math.sin(phase) * a;
   p.legR = -p.legL;
-  p.kneeL = Math.max(0, Math.cos(phase)) * 0.8 * b.walking;
-  p.kneeR = Math.max(0, -Math.cos(phase)) * 0.8 * b.walking;
+  p.kneeL = Math.max(0, Math.cos(phase)) * fold;
+  p.kneeR = Math.max(0, -Math.cos(phase)) * fold;
 }
 
 /** Musket upright at the right side, or levelled at the shoulder (`aim` = 0..1). */
@@ -117,9 +119,13 @@ export function generalParts3D(t: number, shoulder?: Vector3): PartMatrices {
   const p = newPose();
   if (shoulder) p.shoulder = shoulder;
   walk(p, { ...body, walked: body.walked / GENERAL }, true);
-  p.lean = Math.sin(t * 1.7) * 0.012 + 0.16 * body.walking;
+  p.lean = Math.sin(t * 1.7) * 0.012 + 0.3 * body.walking;
+  // Running: the free arm pumps in time with the legs, the shoulders rock.
+  const stride = (body.walked / GENERAL / 2) * Math.PI * 2;
+  p.armR = 0.9 * Math.sin(stride + Math.PI) * body.walking;
+  p.twist = 0.14 * Math.sin(stride) * body.walking;
   // Hand up: take aim. Hand down: fire.
-  p.armR = 2.5 * smooth(12.8, 13.4, t) * (1 - smooth(14.32, 14.55, t));
+  p.armR += 2.5 * smooth(12.8, 13.4, t) * (1 - smooth(14.32, 14.55, t));
   // As tall as his grenadiers in their shakos.
   return solve(rootMatrix(body).multiply(new Matrix4().makeScale(GENERAL, GENERAL, GENERAL)), p);
 }
