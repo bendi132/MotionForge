@@ -151,12 +151,13 @@ export function soldierAt(s: Soldier, t: number): Body {
 /** Napoleon: orders the volley, sees it fail, then runs for the edge of the field. */
 export function generalAt(t: number): Body {
   const from = [0.9, 6], to = REFUGE;
-  // A sprint: about 5.7 m in 2.7 s, peaking above 3 m/s.
-  const u = smooth(18.3, 21, t);
-  const x = from[0] + (to[0] - from[0]) * u, z = from[1] + (to[1] - from[1]) * u;
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  const heading = Math.atan2(to[0] - from[0], to[1] - from[1]) * smooth(17.9, 18.6, t);
-  return { x, z, heading, walked: u * length, walking: smooth(18.3, 18.6, t) * (1 - smooth(20.7, 21, t)), fallen: 0, fallDir: 0 };
+  const dx = (to[0] - from[0]) / length, dz = (to[1] - from[1]) / length;
+  // A sprint that never stops: he accelerates for 0.8 s, then runs on at 3.2 m/s straight out of the picture.
+  const s = Math.max(0, t - 18.3);
+  const dist = 3.2 * (s < 0.8 ? (s * s) / 1.6 : s - 0.4);
+  const heading = Math.atan2(dx, dz) * smooth(17.9, 18.6, t);
+  return { x: from[0] + dx * dist, z: from[1] + dz * dist, heading, walked: dist, walking: smooth(18.3, 18.6, t), fallen: 0, fallDir: 0 };
 }
 
 export interface Shot {
