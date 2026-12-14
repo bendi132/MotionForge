@@ -285,7 +285,21 @@ export interface SceneProp {
   visible?: { from: number; until: number };
 }
 
+/** A crowd battle: thousands of ants against a line of soldiers, all computed from these numbers. */
+export interface BattleSettings {
+  antAsset: string;
+  soldierAsset: string;
+  generalAsset: string;
+  ants: number;
+  soldiers: number;
+  /** Body length of a worker in metres. */
+  antLength: number;
+  seed: number;
+}
+
 export interface RenderSettings {
+  /** 9:16 instead of 16:9. */
+  portrait?: boolean;
   resolution: '720p' | '1080p' | '1440p' | '4k';
   fps: 24 | 30 | 60;
   quality: 'draft' | 'good' | 'high';
@@ -311,6 +325,7 @@ export interface ProjectDoc {
   shots: Shot[];
   /** Water physics (drips, gravity, test tubes). Undefined means no water. */
   water?: WaterSettings;
+  battle?: BattleSettings;
   savedMaterials: { name: string; settings: MaterialSettings }[];
   render: RenderSettings;
 }

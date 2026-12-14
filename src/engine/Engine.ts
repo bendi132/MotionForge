@@ -31,6 +31,8 @@ import { buildEnvironment, type Environment } from '../scene/environment';
 import { cameraAt, frameView, modelMatrix, subjectAt, type ModelBounds, type ViewName } from '../scene/camera';
 import { modelQuaternion } from '../animation/basis';
 import { loadProp } from '../model/loaders';
+import { BattleView } from '../battle/view';
+import { CrowdBokehPass } from '../battle/dof';
 import { state, useStore, type Asset } from '../state/store';
 import { ModelView, type Weights } from './ModelView';
 import { SkeletonOverlay } from './SkeletonOverlay';
@@ -119,7 +121,7 @@ export class Engine {
     this.composer = new EffectComposer(this.renderer, target);
     this.ao = new GTAOPass(this.scene, this.camera, 1, 1);
     this.ao.updateGtaoMaterial({ radius: 0.18, distanceExponent: 1.4, thickness: 0.5, scale: 1 });
-    this.bokeh = new BokehPass(this.scene, this.camera, { focus: 4, aperture: 0.002, maxblur: 0.008 });
+    this.bokeh = new CrowdBokehPass(this.scene, this.camera, { focus: 4, aperture: 0.002, maxblur: 0.008 });
     this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.3, 0.4, 0.9);
     // Circular field-of-view mask of a microscope eyepiece; only active when the scene asks for it.
     this.vignette = new ShaderPass({
@@ -204,6 +206,7 @@ export class Engine {
       this.updateSkin(doc);
     }
     this.syncLook(ui.time);
+    this.syncBattle(doc, assets);
     this.envAssets = assets;
     if (a.props !== doc.props) {
       a.props = doc.props;
@@ -334,6 +337,34 @@ export class Engine {
         state().notify('That image could not be read.', 'error');
         build();
       },
+    );
+  }
+
+  private battle: BattleView | null = null;
+  private battleKey = '';
+  private battleLoading: Promise<unknown> = Promise.resolve();
+
+  private syncBattle(doc: ProjectDoc, assets: Asset[]) {
+    const b = doc.battle;
+    const key = b ? JSON.stringify(b) + (assets.some((a) => a.id === b.antAsset) ? 1 : 0) : '';
+    if (key === this.battleKey) return;
+    this.battleKey = key;
+    if (this.battle) {
+      this.scene.remove(this.battle.group);
+      this.battle.dispose();
+      this.battle = null;
+    }
+    this.orbit.minDistance = b ? 0.02 : 0.15;
+    if (!b) return;
+    this.battleLoading = BattleView.load(b, assets).then(
+      (view) => {
+        if (this.battleKey !== key) return view.dispose();
+        this.battle = view;
+        this.scene.add(view.group);
+        this.syncCamera = true;
+        this.dirty = true;
+      },
+      (err: Error) => state().notify(`Could not build the battle: ${err.message}`, 'error'),
     );
   }
 
@@ -611,6 +642,22 @@ export class Engine {
       this.camera.updateProjectionMatrix();
     }
 
+    // The battle brings its own terrain; only the sky of the environment stays.
+    if (this.environment) for (const o of this.environment.group.children) if (o.name !== 'sky') o.visible = !doc.battle;
+    const shadow = this.sun.shadow.camera;
+    const reach = doc.battle ? Math.min(9, Math.max(0.5, this.camera.position.distanceTo(this.orbit.target) * 0.85)) : 5;
+    if (shadow.right !== reach) {
+      shadow.left = shadow.bottom = -reach;
+      shadow.right = shadow.top = reach;
+      this.sun.shadow.normalBias = Math.min(0.012, reach * 0.0012);
+      shadow.updateProjectionMatrix();
+    }
+    if (doc.battle) {
+      this.sun.position.copy(this.orbit.target).addScaledVector(dir, 15);
+      this.sun.target.position.copy(this.orbit.target);
+      this.battle?.update(time, this.camera, this.renderer.domElement.height);
+    }
+
     const fx = look.effects;
     this.ao.enabled = fx.ao && !MOBILE;
     this.bokeh.enabled = fx.dof && !MOBILE;
@@ -618,6 +665,8 @@ export class Engine {
     const focus = this.camera.position.distanceTo(this.orbit.target);
     uniforms.focus.value = focus;
     uniforms.aperture.value = fx.aperture * 0.012 / Math.max(1, focus * 0.4);
+    // Close-ups of ants need the depth of field of a macro lens.
+    if (doc.battle && focus < 1) uniforms.aperture.value = fx.aperture * 0.02 / Math.max(0.25, focus);
     uniforms.maxblur.value = 0.004 + fx.aperture * 0.01;
     this.vignette.enabled = (fx.vignette ?? 0) > 0;
     this.vignette.uniforms.amount.value = fx.vignette ?? 0;
@@ -746,7 +795,7 @@ export class Engine {
   /** Resolves once weights, textures and props match the document. */
   async ready() {
     const doc = state().doc;
-    await Promise.all([this.model?.skin(doc), this.envLoading, this.propLoading]);
+    await Promise.all([this.model?.skin(doc), this.envLoading, this.propLoading, this.battleLoading]);
   }
 
   get maxSize() {

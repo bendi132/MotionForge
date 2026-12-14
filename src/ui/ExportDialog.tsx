@@ -3,7 +3,7 @@ import { Download, X } from 'lucide-react';
 import type { RenderSettings } from '../core/types';
 import { downloadBlob } from '../core/util';
 import { engine } from '../engine/Engine';
-import { bitrateFor, Cancelled, chooseEncoder, exportVideo, RESOLUTIONS, type EncoderKind, type Progress } from '../export/exporter';
+import { bitrateFor, Cancelled, chooseEncoder, exportVideo, RESOLUTIONS, dimensions, type EncoderKind, type Progress } from '../export/exporter';
 import { setDuration } from '../animation/actions';
 import { state, useStore } from '../state/store';
 import { Select, TextField } from './controls';
@@ -26,7 +26,7 @@ export function ExportDialog() {
     Promise.all((Object.keys(RESOLUTIONS) as RenderSettings['resolution'][]).map(async (r) => [r, await chooseEncoder({ ...render, resolution: r })] as const))
       .then((list) => live && setSupport(Object.fromEntries(list) as Support));
     return () => { live = false; };
-  }, [render.fps, render.quality]);
+  }, [render.fps, render.quality, render.portrait]);
   useEffect(() => () => { if (result) URL.revokeObjectURL(result.url); }, [result]);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -64,7 +64,8 @@ export function ExportDialog() {
         </header>
         <fieldset disabled={running}>
           <Select<RenderSettings['resolution']> label="Resolution" value={render.resolution} onChange={(resolution) => set({ resolution })}
-            options={(Object.entries(RESOLUTIONS) as [RenderSettings['resolution'], [number, number]][]).map(([id, [w, h]]) => [id, `${w} × ${h}${support && !support[id] ? ' (not supported here)' : ''}`])} />
+            options={(Object.keys(RESOLUTIONS) as RenderSettings['resolution'][]).map((id) => { const [w, h] = dimensions({ ...render, resolution: id }); return [id, `${w} × ${h}${support && !support[id] ? ' (not supported here)' : ''}`]; })} />
+          <Select label="Format" value={render.portrait ? 'portrait' : 'landscape'} options={[['landscape', 'Landscape 16:9'], ['portrait', 'Portrait 9:16']]} onChange={(v) => set({ portrait: v === 'portrait' })} />
           <Select label="Frames per second" value={String(render.fps)} options={[['24', '24'], ['30', '30'], ['60', '60']]} onChange={(v) => set({ fps: Number(v) as RenderSettings['fps'] })} />
           <Select<RenderSettings['quality']> label="Quality" value={render.quality} onChange={(quality) => set({ quality })} options={[['draft', 'Draft (small file)'], ['good', 'Good'], ['high', 'High']]} />
           <TextField label="Duration (s)" type="number" value={String(+render.duration.toFixed(2))} onCommit={(v) => Number(v) > 0 && set({ duration: Math.min(120, Number(v)) })} />

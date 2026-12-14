@@ -9,11 +9,16 @@ export const RESOLUTIONS: Record<RenderSettings['resolution'], [number, number]>
   '4k': [3840, 2160],
 };
 
+export const dimensions = (s: Pick<RenderSettings, 'resolution' | 'portrait'>): [number, number] => {
+  const [w, h] = RESOLUTIONS[s.resolution];
+  return s.portrait ? [h, w] : [w, h];
+};
+
 const BITS_PER_PIXEL = { draft: 0.07, good: 0.14, high: 0.24 };
 const QUANTIZER = { draft: 34, good: 27, high: 21 };
 
 export const bitrateFor = (s: RenderSettings) => {
-  const [w, h] = RESOLUTIONS[s.resolution];
+  const [w, h] = dimensions(s);
   return Math.round(Math.min(80e6, Math.max(1e6, w * h * s.fps * BITS_PER_PIXEL[s.quality])));
 };
 
@@ -21,7 +26,7 @@ export const bitrateFor = (s: RenderSettings) => {
 export type EncoderKind = 'webcodecs' | 'wasm';
 
 export async function chooseEncoder(s: RenderSettings): Promise<EncoderKind | null> {
-  const [width, height] = RESOLUTIONS[s.resolution];
+  const [width, height] = dimensions(s);
   if (typeof VideoEncoder !== 'undefined') {
     try {
       if (await canEncodeVideo('avc', { width, height, quality: new Quality({ bitrate: bitrateFor(s) }) })) return 'webcodecs';
@@ -30,7 +35,7 @@ export async function chooseEncoder(s: RenderSettings): Promise<EncoderKind | nu
     }
   }
   // The software encoder runs out of memory above 1080p.
-  return height <= 1080 && typeof WebAssembly !== 'undefined' ? 'wasm' : null;
+  return width * height <= 1920 * 1080 && typeof WebAssembly !== 'undefined' ? 'wasm' : null;
 }
 
 export interface FrameSource {
@@ -108,7 +113,7 @@ function loadSoftwareEncoder(): Promise<HME> {
 }
 
 async function wasmSink(s: RenderSettings): Promise<Sink> {
-  const [width, height] = RESOLUTIONS[s.resolution];
+  const [width, height] = dimensions(s);
   const encoder = await (await loadSoftwareEncoder()).createH264MP4Encoder();
   encoder.width = width;
   encoder.height = height;
@@ -149,7 +154,7 @@ export async function exportVideo(
   signal: AbortSignal,
   force?: EncoderKind,
 ): Promise<{ blob: Blob; encoder: EncoderKind }> {
-  const [width, height] = RESOLUTIONS[settings.resolution];
+  const [width, height] = dimensions(settings);
   if (Math.max(width, height) > source.maxSize) throw new Error('This graphics card cannot render at that resolution.');
   const encoder = force ?? (await chooseEncoder(settings));
   if (!encoder) throw new Error('This browser cannot encode MP4 at that resolution. Choose 1080p or lower.');
