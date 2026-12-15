@@ -297,6 +297,13 @@ export interface BattleSettings {
   seed: number;
 }
 
+/** A candle-lit study: Napoleon at his desk, writing. Everything is built from these ids and the numbers in the code. */
+export interface StudySettings {
+  generalAsset: string;
+  candleAsset: string;
+  seed: number;
+}
+
 export interface RenderSettings {
   /** 9:16 instead of 16:9. */
   portrait?: boolean;
@@ -326,6 +333,7 @@ export interface ProjectDoc {
   /** Water physics (drips, gravity, test tubes). Undefined means no water. */
   water?: WaterSettings;
   battle?: BattleSettings;
+  study?: StudySettings;
   savedMaterials: { name: string; settings: MaterialSettings }[];
   render: RenderSettings;
 }

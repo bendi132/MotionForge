@@ -32,6 +32,7 @@ import { cameraAt, frameView, modelMatrix, subjectAt, type ModelBounds, type Vie
 import { modelQuaternion } from '../animation/basis';
 import { loadProp } from '../model/loaders';
 import { BattleView } from '../battle/view';
+import { StudyView } from '../study/view';
 import { CrowdBokehPass } from '../battle/dof';
 import { state, useStore, type Asset } from '../state/store';
 import { ModelView, type Weights } from './ModelView';
@@ -207,6 +208,7 @@ export class Engine {
     }
     this.syncLook(ui.time);
     this.syncBattle(doc, assets);
+    this.syncStudy(doc, assets);
     this.envAssets = assets;
     if (a.props !== doc.props) {
       a.props = doc.props;
@@ -365,6 +367,34 @@ export class Engine {
         this.dirty = true;
       },
       (err: Error) => state().notify(`Could not build the battle: ${err.message}`, 'error'),
+    );
+  }
+
+  private study: StudyView | null = null;
+  private studyKey = '';
+  private studyLoading: Promise<unknown> = Promise.resolve();
+
+  private syncStudy(doc: ProjectDoc, assets: Asset[]) {
+    const b = doc.study;
+    const key = b ? JSON.stringify(b) + (assets.some((a) => a.id === b.candleAsset) ? 1 : 0) : '';
+    if (key === this.studyKey) return;
+    this.studyKey = key;
+    if (this.study) {
+      this.scene.remove(this.study.group);
+      this.study.dispose();
+      this.study = null;
+    }
+    if (!b) return;
+    this.orbit.minDistance = 0.05;
+    this.studyLoading = StudyView.load(b, assets).then(
+      (view) => {
+        if (this.studyKey !== key) return view.dispose();
+        this.study = view;
+        this.scene.add(view.group);
+        this.syncCamera = true;
+        this.dirty = true;
+      },
+      (err: Error) => state().notify(`Could not build the study: ${err.message}`, 'error'),
     );
   }
 
@@ -643,9 +673,9 @@ export class Engine {
     }
 
     // The battle brings its own terrain; only the sky of the environment stays.
-    if (this.environment) for (const o of this.environment.group.children) if (o.name !== 'sky') o.visible = !doc.battle;
+    if (this.environment) for (const o of this.environment.group.children) if (o.name !== 'sky') o.visible = !doc.battle && !doc.study;
     const shadow = this.sun.shadow.camera;
-    const reach = doc.battle ? Math.min(9, Math.max(0.5, this.camera.position.distanceTo(this.orbit.target) * 0.85)) : 5;
+    const reach = doc.study ? 6.5 : doc.battle ? Math.min(9, Math.max(0.5, this.camera.position.distanceTo(this.orbit.target) * 0.85)) : 5;
     if (shadow.right !== reach) {
       shadow.left = shadow.bottom = -reach;
       shadow.right = shadow.top = reach;
@@ -656,6 +686,12 @@ export class Engine {
       this.sun.position.copy(this.orbit.target).addScaledVector(dir, 15);
       this.sun.target.position.copy(this.orbit.target);
       this.battle?.update(time, this.camera, this.renderer.domElement.height);
+    }
+
+    if (doc.study) {
+      this.sun.position.set(0, 1, 0).addScaledVector(dir, 15);
+      this.sun.target.position.set(0, 1, 0);
+      this.study?.update(time, this.camera, this.renderer.domElement.height);
     }
 
     const fx = look.effects;
@@ -795,7 +831,7 @@ export class Engine {
   /** Resolves once weights, textures and props match the document. */
   async ready() {
     const doc = state().doc;
-    await Promise.all([this.model?.skin(doc), this.envLoading, this.propLoading, this.battleLoading]);
+    await Promise.all([this.model?.skin(doc), this.envLoading, this.propLoading, this.battleLoading, this.studyLoading]);
   }
 
   get maxSize() {

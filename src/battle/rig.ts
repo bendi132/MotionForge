@@ -1,8 +1,9 @@
 /** Splits the soldier and Napoleon models into rigid parts and poses them, one instanced mesh per part. */
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, InstancedMesh, Material, Matrix4, MeshStandardMaterial,
+  Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, Euler, InstancedMesh, Material, Matrix4, MeshStandardMaterial,
   Quaternion, Vector3, type Mesh, type Object3D,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const HIP = 0.59, KNEE = 0.34, SHOULDER = 0.99;
 const ARM = 0.27;
@@ -243,4 +244,88 @@ export class Troop {
   commit() {
     for (const [, mesh] of this.meshes) mesh.instanceMatrix.needsUpdate = true;
   }
+}
+
+export interface SeatedJoints {
+  neck: Vector3;
+  shoulder: Record<'L' | 'R', Vector3>;
+  elbow: Record<'L' | 'R', Vector3>;
+  hand: Record<'L' | 'R', Vector3>;
+}
+
+/**
+ * Napoleon for the study: head, torso, both arms (cut at the elbow) and both legs as separate rigid parts.
+ * L and R are on the world side of +X and -X when he faces +Z.
+ */
+export function seatedParts(root: Object3D, k = 1): { parts: Parts; joints: SeatedJoints } {
+  const all = flatten(root, () => true, 0, 1, new Vector3()).geometry;
+  all.computeBoundingBox();
+  const size = all.boundingBox!.getSize(new Vector3());
+  const boots = flatten(root, (m) => under(m, 'left_leg') || under(m, 'right_leg'), 0, 1, new Vector3()).geometry;
+  boots.computeBoundingBox();
+  const c = boots.boundingBox!.getCenter(new Vector3());
+  const scale = (1.74 * k) / size.y;
+  const offset = new Vector3(c.x * scale, -all.boundingBox!.min.y * scale, c.z * scale);
+  const blade = (m: Mesh) => {
+    const b = new Box3().setFromObject(m), d = b.getSize(new Vector3()).toArray().sort((a, c) => a - c);
+    return d[2] > 0.8 && d[2] / Math.max(d[1], 1e-6) > 5;
+  };
+  const get = (test: (m: Mesh) => boolean) => flatten(root, (m) => test(m) && !(blade(m) && !under(m, 'head')), Math.PI, scale, offset);
+  const limb = (m: Mesh) => under(m, 'left_arm') || under(m, 'right_arm') || under(m, 'left_leg') || under(m, 'right_leg');
+  const headAll = get((m) => under(m, 'head'));
+  // The head group also carries pieces of coat; only what is above the collar turns with the head.
+  const NECK = 1.2;
+  const head = { geometry: pick(headAll.geometry, (_x, y) => y >= NECK), material: headAll.material };
+  const torsoAll = get((m) => !under(m, 'head') && !limb(m));
+  const torso = { geometry: pick(mergeGeometries([torsoAll.geometry, pick(headAll.geometry, (_x, y) => y < NECK)])!, (x) => Math.abs(x) < 0.55), material: torsoAll.material };
+  // A loose sword hangs beside each limb: keep what is near the limb's own middle.
+  const slim = (g: BufferGeometry) => {
+    const p = g.getAttribute('position'), xs: number[] = [];
+    for (let i = 0; i < p.count; i += 7) xs.push(p.getX(i));
+    xs.sort((a, b) => a - b);
+    const mid = xs[Math.floor(xs.length / 2)];
+    return pick(g, (x) => Math.abs(x - mid) < 0.16);
+  };
+  const arms = [get((m) => under(m, 'left_arm')), get((m) => under(m, 'right_arm'))].map((a) => ({ ...a, geometry: slim(a.geometry) }));
+  const legs = [get((m) => under(m, 'left_leg')), get((m) => under(m, 'right_leg'))].map((a) => ({ ...a, geometry: slim(a.geometry) }));
+  for (const part of [head, torso, ...arms, ...legs]) {
+    part.material.roughness = 0.75;
+    part.material.metalness = 0;
+  }
+  head.geometry.computeBoundingBox();
+  const hb = head.geometry.boundingBox!;
+  const neck = new Vector3((hb.min.x + hb.max.x) / 2, NECK, (hb.min.z + hb.max.z) / 2);
+
+  const parts: Parts = {
+    torso: { geometry: torso.geometry, material: torso.material },
+    head: { geometry: head.geometry, material: head.material },
+  };
+  const joints: SeatedJoints = { neck, shoulder: {} as never, elbow: {} as never, hand: {} as never };
+  const sleeves = arms.map((a) => {
+    const g = pick(a.geometry, (_x, y) => y > 0.68 && y < 1.42);
+    g.computeBoundingBox();
+    return { g, material: a.material, box: g.boundingBox!, x: g.boundingBox!.getCenter(new Vector3()).x };
+  });
+  sleeves.forEach((s, i) => {
+    const side = s.x >= sleeves[1 - i].x ? 'L' : 'R';
+    const centre = s.box.getCenter(new Vector3());
+    const shoulder = new Vector3(centre.x, s.box.max.y - 0.09, centre.z);
+    const hand = new Vector3(centre.x, s.box.min.y, centre.z);
+    const elbow = new Vector3(centre.x, (shoulder.y + hand.y) / 2 + 0.03, centre.z);
+    joints.shoulder[side] = shoulder;
+    joints.elbow[side] = elbow;
+    joints.hand[side] = hand;
+    parts[`upper${side}`] = { geometry: pick(s.g, (_x, y) => y >= elbow.y), material: s.material };
+    parts[`fore${side}`] = { geometry: pick(s.g, (_x, y) => y < elbow.y), material: s.material };
+  });
+  const centres = legs.map((leg) => {
+    leg.geometry.computeBoundingBox();
+    return leg.geometry.boundingBox!.getCenter(new Vector3()).x;
+  });
+  legs.forEach((leg, i) => {
+    const side = centres[i] >= centres[1 - i] ? 'L' : 'R';
+    parts[`thigh${side}`] = { geometry: pick(leg.geometry, (_x, y) => y >= KNEE * k), material: leg.material };
+    parts[`shin${side}`] = { geometry: pick(leg.geometry, (_x, y) => y < KNEE * k), material: leg.material };
+  });
+  return { parts, joints };
 }
