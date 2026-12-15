@@ -1,7 +1,7 @@
-import { Clapperboard, Video, Wand2 } from 'lucide-react';
+import { Clapperboard, Crosshair, Video, Wand2, X } from 'lucide-react';
 import type { CameraMode } from '../core/types';
 import { engine } from '../engine/Engine';
-import { addCameraKey, autoCamera, cinematicShot, setCameraMode } from '../scene/actions';
+import { addCameraKey, autoCamera, cinematicShot, setCameraMode, setFocus, togglePickFocus } from '../scene/actions';
 import type { ViewName } from '../scene/camera';
 import { createDoc } from '../core/defaults';
 import { state, useStore } from '../state/store';
@@ -12,6 +12,10 @@ const VIEWS: [ViewName, string][] = [['front', 'Front'], ['side', 'Side'], ['top
 export function CameraPanel() {
   const camera = useStore((s) => s.doc.camera);
   const keys = useStore((s) => s.doc.animation.cameraKeys.length);
+  const focusKeys = useStore((s) => s.doc.animation.cameraKeys.filter((k) => k.focus).length);
+  const picking = useStore((s) => !!s.ui.pickFocus);
+  const dof = useStore((s) => s.doc.effects.dof);
+  const keyed = camera.mode === 'keyframes' && keys > 0;
   const set = (patch: Partial<typeof camera>, merge?: string) => state().edit((d) => ({ camera: { ...d.camera, ...patch } }), merge);
   return (
     <>
@@ -30,6 +34,20 @@ export function CameraPanel() {
         <Slider label="Field of view" min={12} max={80} step={1} digits={0} value={camera.fov} onChange={(fov) => set({ fov }, 'fov')} title="Low values look like a macro or telephoto lens" />
         <button className="wide primary" onClick={autoCamera}><Wand2 size={15} /> Auto Camera</button>
         <button className="wide" onClick={cinematicShot}><Clapperboard size={15} /> Cinematic tracking shot</button>
+      </Section>
+      <Section title="Focus">
+        <button className={picking ? 'wide primary' : 'wide'} onClick={togglePickFocus}>
+          <Crosshair size={15} /> {picking ? 'Click the model… (tap again to cancel)' : 'Pick focus point'}
+        </button>
+        <button className="wide" disabled={keyed ? !focusKeys : !camera.focus} onClick={() => setFocus(null)}>
+          <X size={15} /> Focus on the middle of the picture
+        </button>
+        <p className="hint">
+          {keyed
+            ? `Move the playhead, then pick a point: it is saved in the camera key at that time, and the focus glides between keys. Keys with a focus: ${focusKeys}.`
+            : 'Click any spot on the model or in the scene to make it sharp. The yellow ring marks it.'}
+          {!dof && ' Turn on Depth of field in the Scene tab to see the blur.'}
+        </p>
       </Section>
       <Section title="Camera animation">
         <p className="hint">Move the playhead, aim the view, add a camera keyframe. Repeat.</p>

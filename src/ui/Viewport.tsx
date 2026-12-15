@@ -37,7 +37,7 @@ export function Viewport() {
   }, []);
 
   return (
-    <main className={ui.preview ? 'viewport preview' : 'viewport'}>
+    <main className={(ui.preview ? 'viewport preview' : 'viewport') + (ui.pickFocus ? ' picking' : '')}>
       <div className="canvas-host" ref={host} />
       {failed && <div className="empty"><h2>3D graphics are not available</h2><p>{failed}</p></div>}
       {!model && !failed && !hasProps && (

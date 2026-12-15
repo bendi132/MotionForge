@@ -6,6 +6,7 @@ import { limbChain, solveIK } from '../rig/ik';
 import { arr, poseOf, posedEnds, rotationOf, v3 } from '../rig/skeleton';
 import { state } from '../state/store';
 import { basePlacement, placementNow, writePlacement, motionTarget, moveTarget, targetBase } from '../animation/motion';
+import { setFocus } from '../scene/actions';
 import type { Engine } from './Engine';
 
 interface Pick {
@@ -56,6 +57,7 @@ export class Interaction {
   }
 
   private key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && state().ui.pickFocus) state().setUI({ pickFocus: false });
     if (e.key === 'Escape' || e.key === 'Enter') this.finishChain();
   };
 
@@ -170,6 +172,16 @@ export class Interaction {
   private down = (e: PointerEvent) => {
     if (e.button !== 0 || e.target !== this.engine.renderer.domElement) return;
     const { ui, doc, setUI, notify } = state();
+    // Focus picking: the click chooses what is sharp and does nothing else.
+    if (ui.pickFocus) {
+      e.stopPropagation();
+      e.preventDefault();
+      const point = this.engine.pickFocus(e.clientX, e.clientY);
+      setUI({ pickFocus: false });
+      if (point) setFocus(point);
+      else notify('Nothing to focus on there. Click on the model or the scene.', 'error');
+      return;
+    }
     // In Model, Diatom and Motion mode, dragging an object moves it (or turns it, see the toolbar); empty space orbits.
     const editing = !ui.preview && (ui.mode === 'model' || ui.mode === 'diatom' || ui.mode === 'motion') && state().model;
     if (editing && (ui.dragTool ?? 'move') === 'move') {

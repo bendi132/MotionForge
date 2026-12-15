@@ -54,6 +54,8 @@ export interface UIState {
   brushRadius: number;
   brushStrength: number;
   exportOpen: boolean;
+  /** The next click in the viewport sets the camera focus. */
+  pickFocus?: boolean;
   busy: string | null;
   skinning: boolean;
   dirty: boolean;

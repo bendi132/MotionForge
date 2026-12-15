@@ -124,17 +124,22 @@ export function samplePose(anim: AnimationData, time: number): Pose {
   return pose;
 }
 
-export function sampleCamera(anim: AnimationData, time: number): { position: Vec3; target: Vec3; fov: number } | null {
+export function sampleCamera(anim: AnimationData, time: number): { position: Vec3; target: Vec3; fov: number; focus?: Vec3 } | null {
   if (!anim.cameraKeys.length) return null;
   // Camera moves never wrap around: a shot holds its last position.
   const s = findSegment<CameraKey>(anim.cameraKeys, localTime(anim, time), anim.duration, false);
-  if (!('u' in s)) return { position: s.position, target: s.target, fov: s.fov };
+  if (!('u' in s)) return { position: s.position, target: s.target, fov: s.fov, focus: s.focus };
   const { k0, k1, k2, k3 } = s;
   const u = easeValue(s.u, k1.ease, k1.bezier);
+  // Focus glides linearly; a key without one focuses on its own target.
+  const focus: Vec3 | undefined = k1.focus || k2.focus
+    ? ([0, 1, 2].map((i) => lerp((k1.focus ?? k1.target)[i], (k2.focus ?? k2.target)[i], u)) as Vec3)
+    : undefined;
   return {
     position: mix3(s, k1.ease, u, [k0.position, k1.position, k2.position, k3.position]),
     target: mix3(s, k1.ease, u, [k0.target, k1.target, k2.target, k3.target]),
     fov: lerp(k1.fov, k2.fov, u),
+    focus,
   };
 }
 
