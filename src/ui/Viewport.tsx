@@ -17,7 +17,7 @@ export function Viewport() {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState('');
   const model = useStore((s) => s.model);
-  const hasProps = useStore((s) => s.doc.props.length > 0 || !!s.doc.battle || !!s.doc.study);
+  const hasProps = useStore((s) => s.doc.props.length > 0 || !!s.doc.battle || !!s.doc.study || !!s.doc.sting);
   const ui = useStore((s) => s.ui);
   const bones = useStore((s) => s.doc.rig.bones.length);
   const notices = useStore((s) => s.notices);

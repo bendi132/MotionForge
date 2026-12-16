@@ -33,6 +33,7 @@ import { modelQuaternion } from '../animation/basis';
 import { loadProp } from '../model/loaders';
 import { BattleView } from '../battle/view';
 import { StudyView } from '../study/view';
+import { StingView } from '../sting/view';
 import { CrowdBokehPass } from '../battle/dof';
 import { state, useStore, type Asset } from '../state/store';
 import { ModelView, type Weights } from './ModelView';
@@ -209,6 +210,7 @@ export class Engine {
     this.syncLook(ui.time);
     this.syncBattle(doc, assets);
     this.syncStudy(doc, assets);
+    this.syncSting(doc, assets);
     this.envAssets = assets;
     if (a.props !== doc.props) {
       a.props = doc.props;
@@ -373,6 +375,34 @@ export class Engine {
   private study: StudyView | null = null;
   private studyKey = '';
   private studyLoading: Promise<unknown> = Promise.resolve();
+
+  private sting: StingView | null = null;
+  private stingKey = '';
+  private stingLoading: Promise<unknown> = Promise.resolve();
+
+  private syncSting(doc: ProjectDoc, assets: Asset[]) {
+    const b = doc.sting;
+    const key = b ? JSON.stringify(b) + (assets.some((a) => a.id === b.antAsset) ? 1 : 0) : '';
+    if (key === this.stingKey) return;
+    this.stingKey = key;
+    if (this.sting) {
+      this.scene.remove(this.sting.group);
+      this.sting.dispose();
+      this.sting = null;
+    }
+    if (!b) return;
+    this.orbit.minDistance = 0.05;
+    this.stingLoading = StingView.load(b, assets).then(
+      (view) => {
+        if (this.stingKey !== key) return view.dispose();
+        this.sting = view;
+        this.scene.add(view.group);
+        this.syncCamera = true;
+        this.dirty = true;
+      },
+      (err: Error) => state().notify(`Could not build the close-up: ${err.message}`, 'error'),
+    );
+  }
 
   private syncStudy(doc: ProjectDoc, assets: Asset[]) {
     const b = doc.study;
@@ -716,9 +746,9 @@ export class Engine {
     }
 
     // The battle brings its own terrain; only the sky of the environment stays.
-    if (this.environment) for (const o of this.environment.group.children) if (o.name !== 'sky') o.visible = !doc.battle && !doc.study;
+    if (this.environment) for (const o of this.environment.group.children) if (o.name !== 'sky') o.visible = !doc.battle && !doc.study && !doc.sting;
     const shadow = this.sun.shadow.camera;
-    const reach = doc.study ? 6.5 : doc.battle ? Math.min(9, Math.max(0.5, this.camera.position.distanceTo(this.orbit.target) * 0.85)) : 5;
+    const reach = doc.sting ? 9 : doc.study ? 6.5 : doc.battle ? Math.min(9, Math.max(0.5, this.camera.position.distanceTo(this.orbit.target) * 0.85)) : 5;
     if (shadow.right !== reach) {
       shadow.left = shadow.bottom = -reach;
       shadow.right = shadow.top = reach;
@@ -729,6 +759,12 @@ export class Engine {
       this.sun.position.copy(this.orbit.target).addScaledVector(dir, 15);
       this.sun.target.position.copy(this.orbit.target);
       this.battle?.update(time, this.camera, this.renderer.domElement.height);
+    }
+
+    if (doc.sting) {
+      this.sun.position.set(0, 0, 0).addScaledVector(dir, 30);
+      this.sun.target.position.set(0, 0, 0);
+      this.sting?.update(time);
     }
 
     if (doc.study) {
@@ -750,6 +786,7 @@ export class Engine {
     uniforms.aperture.value = fx.aperture * 0.012 / Math.max(1, focus * 0.4);
     // Close-ups of ants need the depth of field of a macro lens.
     if (doc.battle && focus < 1) uniforms.aperture.value = fx.aperture * 0.02 / Math.max(0.25, focus);
+    if (doc.sting) uniforms.aperture.value = fx.aperture * 0.03 / Math.max(0.5, focus);
     uniforms.maxblur.value = 0.004 + fx.aperture * 0.01;
     this.vignette.enabled = (fx.vignette ?? 0) > 0;
     this.vignette.uniforms.amount.value = fx.vignette ?? 0;
@@ -881,7 +918,7 @@ export class Engine {
   /** Resolves once weights, textures and props match the document. */
   async ready() {
     const doc = state().doc;
-    await Promise.all([this.model?.skin(doc), this.envLoading, this.propLoading, this.battleLoading, this.studyLoading]);
+    await Promise.all([this.model?.skin(doc), this.envLoading, this.propLoading, this.battleLoading, this.studyLoading, this.stingLoading]);
   }
 
   get maxSize() {

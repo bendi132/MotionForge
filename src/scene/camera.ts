@@ -77,8 +77,8 @@ export function cameraAt(doc: ProjectDoc, bounds: ModelBounds, time: number): Ca
       view.position = view.target.clone().add(offset);
     } else view.position.add(move);
   }
-  // Never let a moving shot end up inside the model.
-  if (c.mode !== 'free') {
+  // Never let a moving shot end up inside the model (scenes without a model, like the close-up, are free to go close).
+  if (c.mode !== 'free' && !doc.sting && !doc.study && !doc.battle) {
     const subject = subjectAt(doc, bounds, time);
     const min = bounds.radius * doc.model.scale * 1.05;
     const away = view.position.clone().sub(subject);

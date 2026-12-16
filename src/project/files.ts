@@ -87,6 +87,7 @@ function checkDoc(input: unknown): ProjectDoc {
   if (source.water && typeof source.water === 'object') base.water = source.water;
   if (source.battle && typeof source.battle === 'object') base.battle = source.battle;
   if (source.study && typeof source.study === 'object') base.study = source.study;
+  if (source.sting && typeof source.sting === 'object') base.sting = source.sting;
   const doc = base as unknown as ProjectDoc;
   const finite = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
   if (!Array.isArray(doc.rig.bones) || doc.rig.bones.some((b) => !b.id || !finite(b.head) || !finite(b.tail))) {

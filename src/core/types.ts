@@ -308,6 +308,13 @@ export interface StudySettings {
   seed: number;
 }
 
+/** Macro close-up: a fire ant climbs onto a soldier's face and stings. */
+export interface StingSettings {
+  antAsset: string;
+  soldierAsset: string;
+  seed: number;
+}
+
 export interface RenderSettings {
   /** 9:16 instead of 16:9. */
   portrait?: boolean;
@@ -338,6 +345,7 @@ export interface ProjectDoc {
   water?: WaterSettings;
   battle?: BattleSettings;
   study?: StudySettings;
+  sting?: StingSettings;
   savedMaterials: { name: string; settings: MaterialSettings }[];
   render: RenderSettings;
 }
