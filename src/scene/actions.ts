@@ -1,4 +1,4 @@
-import type { CameraKey, CameraMode } from '../core/types';
+import type { CameraKey, CameraMode, Vec3 } from '../core/types';
 import { insertKey } from '../animation/interpolate';
 import { snapTime, uid } from '../core/util';
 import { engine } from '../engine/Engine';
@@ -57,4 +57,37 @@ export function cinematicShot() {
   }));
   state().setTime(0);
   state().notify('Created a cinematic tracking shot. Its keyframes are on the camera track.');
+}
+
+/**
+ * Sets the point the lens keeps in sharp focus (null: back to the camera target).
+ * In a keyframed shot it is stored in the camera key at the playhead, creating one when needed,
+ * so the focus can move from one thing to another during the shot.
+ */
+export function setFocus(point: Vec3 | null) {
+  const { doc, ui, edit, setUI, notify } = state();
+  if (!engine) return;
+  const keyed = doc.camera.mode === 'keyframes' && doc.animation.cameraKeys.length > 0;
+  if (!keyed) {
+    edit(() => ({ camera: { ...doc.camera, focus: point ?? undefined } }));
+    notify(point ? 'Focus set. Drag to move the camera, the focus stays on that spot.' : 'Focus is back on the middle of the picture.');
+    return;
+  }
+  const time = snapTime(ui.time);
+  const keys = doc.animation.cameraKeys;
+  const withFocus = (k: CameraKey): CameraKey => {
+    const { focus: _old, ...rest } = k;
+    return point ? { ...rest, focus: point } : rest;
+  };
+  const at = keys.find((k) => Math.abs(k.time - time) < 0.001);
+  const next = at
+    ? keys.map((k) => (k === at ? withFocus(k) : k))
+    : insertKey(keys, withFocus({ id: uid('cam'), time, ease: 'smooth', ...engine.currentView() }));
+  edit(() => ({ animation: { ...doc.animation, cameraKeys: next } }));
+  setUI({ selectedKey: { track: 'camera', time } });
+  notify(point ? `Focus set at ${time.toFixed(2)} s. Add another one later to move the focus.` : `Focus cleared at ${time.toFixed(2)} s.`);
+}
+
+export function togglePickFocus() {
+  state().setUI({ pickFocus: !state().ui.pickFocus });
 }

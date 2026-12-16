@@ -43,6 +43,8 @@ export interface CameraKey {
   position: Vec3;
   target: Vec3;
   fov: number;
+  /** World point that is in sharp focus. Without it the camera target is. */
+  focus?: Vec3;
   ease: Ease;
   bezier?: [number, number, number, number];
 }
@@ -192,6 +194,8 @@ export interface CameraSettings {
   fov: number;
   /** Degrees per second for the orbit shot. */
   orbitSpeed: number;
+  /** World point in sharp focus for still, follow and orbit shots. */
+  focus?: Vec3;
 }
 
 export interface WaterContainer {

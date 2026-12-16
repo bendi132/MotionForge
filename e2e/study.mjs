@@ -48,6 +48,16 @@ try {
   await page.waitForFunction(() => window.__mf.store.getState().doc.study && !window.__mf.store.getState().ui.busy);
   await page.evaluate(() => window.__mf.engine.ready());
 
+  if (process.env.PICK) {
+    // Real UI path: camera tab, "pick focus", click on the canvas, check the camera key at the playhead.
+    await page.evaluate(() => { const st = window.__mf.store; st.getState().setMode('camera'); st.getState().setUI({ time: 3 }); });
+    await page.getByText('Pick focus point').click();
+    const box = await page.locator('canvas').first().boundingBox();
+    const [fx, fy] = process.env.PICK.split(',').map(Number);
+    await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+    const res = await page.evaluate(() => { const d = window.__mf.store.getState().doc; return { pick: window.__mf.store.getState().ui.pickFocus, keys: d.animation.cameraKeys.map((k) => [k.time, k.focus]) }; });
+    console.log('PICKED', JSON.stringify(res));
+  }
   if (process.env.DBG) await page.evaluate((d) => { window.__dbg = JSON.parse(d); }, process.env.DBG);
   if (process.env.CAM) {
     const c = process.env.CAM.split(',').map(Number);

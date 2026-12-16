@@ -177,3 +177,5 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .lane .span.on { background: rgba(240, 163, 58, 0.5); border-color: var(--accent); }
 .shot { border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
 .lane .cut { position: absolute; top: 3px; bottom: 3px; width: 3px; margin-left: -1px; background: #5fb3ff; border-radius: 2px; }
+
+.viewport.picking canvas { cursor: crosshair; }

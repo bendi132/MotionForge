@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping, Box3, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, Matrix4, Mesh,
-  Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Scene, SpotLight, SRGBColorSpace,
+  Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Raycaster, RingGeometry, Scene, SpotLight, SRGBColorSpace,
   DoubleSide, MeshBasicMaterial, PlaneGeometry, Texture, TextureLoader, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -623,6 +623,48 @@ export class Engine {
 
   /** Positions model, bones, lights, environment and effects for one moment in time. */
   private fading = false;
+  private focusPoint: Vector3 | null = null;
+  private focusMarker: Group | null = null;
+
+  /** A small ring-and-ticks that shows where the lens is focused; never part of an export. */
+  private markFocus(show: boolean) {
+    if (!show || !this.focusPoint) return void (this.focusMarker && (this.focusMarker.visible = false));
+    if (!this.focusMarker) {
+      const mat = new MeshBasicMaterial({ color: '#ffc833', depthTest: false, depthWrite: false, transparent: true, opacity: 0.95, toneMapped: false });
+      const g = new Group();
+      g.add(new Mesh(new RingGeometry(0.8, 1, 40), mat), new Mesh(new RingGeometry(0, 0.1, 16), mat));
+      for (let i = 0; i < 4; i++) {
+        const tick = new Mesh(new PlaneGeometry(0.08, 0.5), mat);
+        tick.position.set(Math.sin((i * Math.PI) / 2) * 1.2, Math.cos((i * Math.PI) / 2) * 1.2, 0);
+        tick.rotation.z = (-i * Math.PI) / 2;
+        g.add(tick);
+      }
+      g.traverse((o) => (o.renderOrder = 999));
+      g.userData.noDepth = true;
+      this.scene.add(g);
+      this.focusMarker = g;
+    }
+    const g = this.focusMarker;
+    g.visible = true;
+    g.position.copy(this.focusPoint);
+    g.quaternion.copy(this.camera.quaternion);
+    g.scale.setScalar(this.camera.position.distanceTo(this.focusPoint) * 0.035);
+  }
+
+  /** Aims the lens at the first thing under the pointer. Returns false when only empty space was hit. */
+  pickFocus(clientX: number, clientY: number): Vec3 | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.camera.updateMatrixWorld();
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), this.camera);
+    this.model?.updateBounds();
+    const hit = ray.intersectObject(this.scene, true).find((h) => {
+      const o = h.object as Mesh;
+      if (!o.isMesh || !o.visible || h.object.userData.noDepth || (h.object.parent && h.object.parent.userData.noDepth)) return false;
+      return (o.material as { opacity?: number }).opacity !== 0 && !(o as unknown as { isSkyMesh?: boolean }).isSkyMesh && o.name !== 'sky';
+    });
+    return hit ? vec(hit.point) : null;
+  }
 
   private pose(time: number, pose: Pose, rest: boolean, drive: boolean) {
     const look = this.syncLook(time);
@@ -663,6 +705,7 @@ export class Engine {
     this.spot.position.copy(subject).add(new Vector3(1.5, 4.5, 2));
     this.spot.target.position.copy(subject);
 
+    this.focusPoint = cameraAt(doc, this.bounds, time).focus ?? null;
     if (drive) {
       const view = cameraAt(doc, this.bounds, time);
       this.camera.position.copy(view.position);
@@ -698,7 +741,11 @@ export class Engine {
     this.ao.enabled = fx.ao && !MOBILE;
     this.bokeh.enabled = fx.dof && !MOBILE;
     const uniforms = this.bokeh.uniforms as Record<string, { value: number }>;
-    const focus = this.camera.position.distanceTo(this.orbit.target);
+    const forward = this.camera.getWorldDirection(new Vector3());
+    const focus = this.focusPoint
+      ? Math.max(0.05, this.focusPoint.clone().sub(this.camera.position).dot(forward))
+      : this.camera.position.distanceTo(this.orbit.target);
+    this.markFocus(!this.exporting && !state().ui.preview && state().ui.mode === 'camera');
     uniforms.focus.value = focus;
     uniforms.aperture.value = fx.aperture * 0.012 / Math.max(1, focus * 0.4);
     // Close-ups of ants need the depth of field of a macro lens.
@@ -798,7 +845,10 @@ export class Engine {
 
   /** The camera exactly as it is on screen. */
   currentView() {
-    return { position: vec(this.camera.position), target: vec(this.orbit.target), fov: this.camera.fov };
+    return {
+      position: vec(this.camera.position), target: vec(this.orbit.target), fov: this.camera.fov,
+      ...(this.focusPoint ? { focus: vec(this.focusPoint) } : {}),
+    };
   }
 
   setView(name: ViewName) {

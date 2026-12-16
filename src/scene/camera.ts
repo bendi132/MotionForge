@@ -59,17 +59,19 @@ export interface CameraView {
   position: Vector3;
   target: Vector3;
   fov: number;
+  focus?: Vector3;
 }
 
 export function cameraAt(doc: ProjectDoc, bounds: ModelBounds, time: number): CameraView {
   const c = doc.camera;
-  let view: CameraView = { position: v3(c.position), target: v3(c.target), fov: c.fov };
+  let view: CameraView = { position: v3(c.position), target: v3(c.target), fov: c.fov, focus: c.focus ? v3(c.focus) : undefined };
   if (c.mode === 'keyframes') {
     const k = sampleCamera(doc.animation, time);
-    if (k) view = { position: v3(k.position), target: v3(k.target), fov: k.fov };
+    if (k) view = { position: v3(k.position), target: v3(k.target), fov: k.fov, focus: k.focus ? v3(k.focus) : undefined };
   } else if (c.mode === 'track' || c.mode === 'orbit') {
     const move = subjectAt(doc, bounds, time).sub(subjectAt(doc, bounds, 0));
     view.target.add(move);
+    view.focus?.add(move);
     if (c.mode === 'orbit') {
       const offset = v3(c.position).sub(v3(c.target)).applyAxisAngle(new Vector3(0, 1, 0), (c.orbitSpeed * time * Math.PI) / 180);
       view.position = view.target.clone().add(offset);
