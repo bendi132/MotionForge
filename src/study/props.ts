@@ -35,7 +35,7 @@ export function buildProps(seed: number) {
   desk.add(
     mesh(new BoxGeometry(w, 0.045, d).translate(x, top - 0.0225, z), walnut),
     mesh(new BoxGeometry(w - 0.04, 0.02, d - 0.04).translate(x, top - 0.055, z), walnut),
-    mesh(new BoxGeometry(w - 0.3, 0.003, d - 0.2).translate(x, top + 0.0015, z), leather, false),
+    mesh(new BoxGeometry(w - 0.3, 0.002, d - 0.2).translate(x, top, z), leather, false),
   );
   const legs: BufferGeometry[] = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -94,18 +94,18 @@ export function buildProps(seed: number) {
   const paperTex = new CanvasTexture(pc);
   paperTex.colorSpace = 'srgb' as never;
   paperTex.anisotropy = 8;
-  const sheetMesh = new Mesh(new PlaneGeometry(PAPER.w, PAPER.h), new MeshStandardMaterial({ map: paperTex, roughness: 0.9 }));
+  const sheetMesh = new Mesh(new PlaneGeometry(PAPER.w, PAPER.h), new MeshStandardMaterial({ map: paperTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   sheetMesh.rotation.order = 'YXZ';
   sheetMesh.rotation.set(-Math.PI / 2, Math.PI + PAPER.rot, 0);
-  sheetMesh.position.set(PAPER.x, top + 0.0045, PAPER.z);
+  sheetMesh.position.set(PAPER.x, top + 0.0065, PAPER.z);
   sheetMesh.receiveShadow = true;
   sheetMesh.updateMatrixWorld(true);
   group.add(sheetMesh);
   // Loose sheets under and beside it.
-  for (const [dx, dz, rot, hh] of [[0.015, -0.01, 0.2, 0.0035], [-0.02, 0.03, 0.04, 0.0025], [0.3, 0.05, -0.35, 0.003]] as const) {
+  for (const [dx, dz, rot, hh] of [[0.015, -0.01, 0.2, 0.0035], [-0.02, 0.03, 0.04, 0.0045], [0.3, 0.05, -0.35, 0.0025]] as const) {
     const [c2] = parchment(512, 724, seed + 60 + dx * 100, '#e9dbb5');
     const t = texture(c2);
-    const p = new Mesh(new PlaneGeometry(PAPER.w, PAPER.h), new MeshStandardMaterial({ map: t, roughness: 0.92 }));
+    const p = new Mesh(new PlaneGeometry(PAPER.w, PAPER.h), new MeshStandardMaterial({ map: t, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     p.rotation.order = 'YXZ'; p.rotation.set(-Math.PI / 2, Math.PI + rot, 0);
     p.position.set(PAPER.x + dx, top + hh, PAPER.z + dz);
     p.receiveShadow = p.castShadow = true;
@@ -176,7 +176,7 @@ export function buildProps(seed: number) {
   [[0.0, 0.05, 0.25, 0.17, 0], [0.01, 0.045, 0.23, 0.16, 0.12], [-0.01, 0.035, 0.22, 0.15, -0.1]].reduce((y, [dx, hh, bw, bd, rot], i) => {
     const b = new Group();
     b.add(mesh(new BoxGeometry(bw, hh, bd), bookMats[i]), mesh(new BoxGeometry(bw - 0.01, hh - 0.012, bd - 0.01).translate(0.004, 0, 0.003), pages, false));
-    b.position.set(0.1 + dx, top + y + hh / 2, 0.52); b.rotation.y = rot;
+    b.position.set(0.5 + dx, top + y + hh / 2, 0.66); b.rotation.y = rot;
     group.add(b);
     return y + hh;
   }, 0);
