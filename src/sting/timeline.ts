@@ -54,7 +54,7 @@ export const curl = (t: number) => pulse(7.8, 9.0, 11.0, 11.9, t);
 /** Quick pumping of the abdomen while the venom goes in. */
 export const pump = (t: number) => pulse(9.1, 9.3, 10.8, 11.0, t) * (0.5 + 0.5 * Math.sin(t * 22));
 /** Soldier flinches. */
-export const flinch = (t: number) => Math.exp(-Math.pow((t - 9.25) * 7, 2)) * 1 + 0.45 * Math.exp(-Math.pow((t - 9.8) * 6, 2));
+export const flinch = (t: number) => Math.exp(-Math.pow((t - 9.3) * 3.2, 2));
 /** Red swelling, 0..1. */
 export const welt = (t: number) => smooth(9.2, 14.5, t);
 export const pustule = (t: number) => smooth(12.5, 14.5, t);

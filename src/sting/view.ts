@@ -1,6 +1,6 @@
 /** A fire ant on a soldier's cheek: walks up, bites, curls its abdomen and stings; the skin swells. */
 import {
-  AnimationMixer, BufferAttribute, Color, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry,
+  AnimationMixer, BufferAttribute, Color, Euler, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry,
   Quaternion, SphereGeometry, Vector3, type BufferGeometry, type Bone, type Material, type Object3D, type SkinnedMesh,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -132,6 +132,8 @@ export class StingView {
   }
 
   private world = new Vector3();
+  private tilt = new Euler();
+  private cheek = new Vector3(0, FACE_Y * S, FACE_Z * S);
 
   /** Walk cycle at `frac` (0..1), cross-faded across the seam so the loop never pops. */
   private walkPose(frac: number) {
@@ -222,7 +224,7 @@ export class StingView {
     for (const n of ['ant_03', 'ant_04', 'ant_05']) B[n]?.rotateZ(-0.62 * sting);
     B.ant_06?.rotateZ(-0.3 * sting);
     B.ant_04?.rotateZ(-0.05 * p);
-    B.ant_033?.rotateY(0.012 * Math.sin(t * 38) * Math.max(soft(0.6, 1, sting), soft(0.6, 1, L)));
+    B.ant_033?.rotateY(0.004 * Math.sin(t * 14) * Math.max(soft(0.6, 1, sting), soft(0.6, 1, L)));
     this.ant.updateMatrixWorld(true);
     this.ant.traverse((o) => (o as SkinnedMesh).isSkinnedMesh && (o as SkinnedMesh).skeleton.update());
     if (B.ant_08) {
@@ -247,9 +249,12 @@ export class StingView {
     this.drop.position.copy(this.tip).setZ(0.03);
     this.drop.scale.setScalar(0.035 * bead + 0.001);
 
-    // The soldier feels it.
+    // The soldier flinches: a small, smooth tilt about the cheek itself. It used to turn about his feet, 86 units
+    // below the cheek, which made the whole picture jerk; and the fast wobble on top of it read as camera shake.
     const f = flinch(t);
-    this.pivot.rotation.set(0.0035 * f, 0, 0.0025 * f * Math.sin(t * 30));
+    this.tilt.set(0.0016 * f, 0, 0.0012 * f, 'XYZ');
+    this.pivot.quaternion.setFromEuler(this.tilt);
+    this.pivot.position.copy(this.cheek).applyQuaternion(this.pivot.quaternion).negate();
     void walking;
   }
 
