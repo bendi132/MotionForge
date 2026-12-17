@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { StingSettings } from '../core/types';
 import type { Asset } from '../state/store';
 import { skinMaps } from './skin';
-import { curl, flinch, heading, jaws, lowerHead, position, pump, pustule, scan, walking, welt, distance } from './timeline';
+import { curl, flinch, grip as gripAt, pull as pullAt, heading, jaws, lowerHead, position, pump, pustule, scan, walking, welt, distance } from './timeline';
 
 /** Soldier scale: the face block (0.27 wide in the model) becomes about 13 ant lengths wide. */
 export const S = 50;
@@ -19,8 +19,8 @@ const zAxis = new Vector3(0, 0, 1);
 const soft = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 const PATCH_W = 0.27 * S, PATCH_H = 0.28 * S, PATCH_X = 0.45, PATCH_Z = 0.03;
 /** Half-size of the finely meshed square over the sting site, in ant lengths. */
-const SITE = 2.2;
-const SITE_N = 150;
+const SITE = 2.7;
+const SITE_N = 230;
 
 export class StingView {
   readonly group = new Group();
@@ -40,6 +40,10 @@ export class StingView {
   private pimple!: Mesh;
   private drop!: Mesh;
   private weltAt = new Vector3(0.6, 0.35, 0);
+  private bitePoint = new Vector3(0.7, 0.4, 0);
+  private mid = new Vector3();
+  private tipMid = new Vector3();
+  private mand: { mesh: SkinnedMesh; idx: number }[] = [];
   private tip = new Vector3();
 
   static async load(settings: StingSettings, assets: Asset[]): Promise<StingView> {
@@ -124,9 +128,35 @@ export class StingView {
       for (let i = 0; i < s.geometry.attributes.position.count; i += 3) low = Math.min(low, s.getVertexPosition(i, p).applyMatrix4(s.matrixWorld).y);
     });
     v.floor = low;
+    // The point of each mandible: the vertex weighted to its bone that lies farthest from the bone's joint.
+    v.ant.traverse((o) => {
+      const sm = o as SkinnedMesh;
+      if (!sm.isSkinnedMesh) return;
+      const names = sm.skeleton.bones.map((b) => b.name);
+      const si = sm.geometry.attributes.skinIndex, sw = sm.geometry.attributes.skinWeight, ps = sm.geometry.attributes.position;
+      for (const name of ['ant_038', 'ant_039']) {
+        const bi = names.indexOf(name);
+        if (bi < 0) continue;
+        const joint = new Vector3().setFromMatrixPosition(sm.skeleton.boneInverses[bi].clone().invert());
+        let best = -1, far = 0;
+        for (let i = 0; i < ps.count; i++) {
+          for (let k = 0; k < 4; k++) {
+            if (si.getComponent(i, k) !== bi || sw.getComponent(i, k) < 0.5) continue;
+            const d = new Vector3(ps.getX(i), ps.getY(i), ps.getZ(i)).distanceTo(joint);
+            if (d > far) { far = d; best = i; }
+          }
+        }
+        if (best >= 0) v.mand.push({ mesh: sm, idx: best });
+      }
+    });
     v.group.add(v.pivot);
+    v.group.updateMatrixWorld(true);
+    v.update(7.2);
+    v.bitePoint.copy(v.tipMid).setZ(0);
     v.update(9.3);
     v.weltAt.set(v.tip.x, v.tip.y, 0);
+    v.mid.set((v.bitePoint.x + v.weltAt.x) / 2, (v.bitePoint.y + v.weltAt.y) / 2, 0);
+    v.siteKey = -1;
     v.update(0);
     return v;
   }
@@ -160,40 +190,64 @@ export class StingView {
   }
 
   /**
-   * Raises the skin into a wheal and tints it: a soft red flare that spreads, a paler blanched rim round the raised weal,
-   * and a deeper red centre. Only the fine patch changes, and it matches the flat skin at its edge.
+   * Reshapes the fine skin patch: the fold the mandibles pinch and lift, and the wheal that rises after the sting.
+   * It reddens and swells with a spreading flare, a paler rim and a deeper centre. At its edge the patch matches
+   * the flat skin under it, so nothing shows where it ends.
    */
-  private swellSkin(w: number, cx: number, cy: number, t: number) {
-    const key = Math.round(w * 4000) + (t > 9 ? 1 : 0);
-    if (key === this.siteKey) return;
-    this.siteKey = key;
-    this.site.visible = w > 0.002;
+  private swellSkin(w: number, g: number, t: number) {
+    this.site.visible = w > 0.002 || g > 0.001;
     if (!this.site.visible) return;
-    this.site.position.set(cx + PATCH_X, cy, PATCH_Z + 0.002);
-    // The patch has to keep the same texture mapping as the flat skin under it.
+    const { mid } = this;
+    this.site.position.set(mid.x, mid.y, PATCH_Z + 0.002);
+    const cx = mid.x - PATCH_X, cy = mid.y;
     const pos = this.siteGeo.getAttribute('position'), uv = this.siteGeo.getAttribute('uv'), col = this.siteGeo.getAttribute('color');
     const flare = 0.55 + 0.75 * w;
     const tmp = new Color();
+    const sx = this.weltAt.x - mid.x, sy = this.weltAt.y - mid.y;
+    const bx = this.bitePoint.x - mid.x, by = this.bitePoint.y - mid.y;
+    // How far the pinched skin has been drawn: up to the mandibles and a little towards them sideways.
+    const lift = g > 0 ? Math.max(0, this.tipMid.z - (PATCH_Z + 0.002)) : 0;
+    const ax = this.tipMid.x - this.bitePoint.x, ay = this.tipMid.y - this.bitePoint.y;
     for (let i = 0; i < pos.count; i++) {
       const x = this.siteBase[i * 3], y = this.siteBase[i * 3 + 1];
-      const r = Math.hypot(x, y), a = Math.atan2(y, x);
+      const px = x - sx, py = y - sy;
+      const r = Math.hypot(px, py), a = Math.atan2(py, px);
       const rr = r / (1 + 0.09 * Math.sin(a * 3 + 1.2) + 0.06 * Math.sin(a * 5 + 0.4));
-      const edge = 1 - soft(SITE * 0.62, SITE, r);
-      pos.setZ(i, this.heightAt(w, rr) * edge);
+      const m = Math.max(Math.abs(x), Math.abs(y));
+      const edge = 1 - soft(SITE * 0.7, SITE, m);
+      let z = this.heightAt(w, rr) * edge;
+      let ox = x, oy = y;
+      if (g > 0.001) {
+        const dx = x - bx, dy = y - by, d = Math.hypot(dx, dy);
+        const tent = Math.exp(-Math.pow(d / 0.2, 2)) * edge;
+        const crease = Math.exp(-Math.pow(d / 0.42, 2)) * edge;
+        z += g * (lift * tent + 0.012 * crease * Math.sin(d * 52 - 1.5));
+        ox += g * tent * ax * 0.9; oy += g * tent * ay * 0.9;
+        // Skin gathers inwards towards the pinch.
+        const gather = g * crease * 0.05 * Math.min(1, lift * 6 + 0.3);
+        ox -= dx * gather; oy -= dy * gather;
+      }
+      pos.setXYZ(i, ox, oy, z);
       const spread = Math.exp(-Math.pow(rr / flare, 2) * 1.6) * edge;
       const core = Math.exp(-Math.pow(rr / (0.28 + 0.1 * w), 2)) * edge;
       const rim = Math.exp(-Math.pow((rr - (0.5 + 0.3 * w)) / 0.16, 2)) * edge * soft(0.1, 0.5, w);
-      const lx = x + cx, ly = y + cy;
-      uv.setXY(i, (lx + PATCH_W / 2) / PATCH_W, (ly + PATCH_H / 2) / PATCH_H);
+      uv.setXY(i, (x + cx + PATCH_W / 2) / PATCH_W, (y + cy + PATCH_H / 2) / PATCH_H);
       tmp.setRGB(1, 1, 1);
       const red = Math.min(1, w * 1.4);
       tmp.r *= 1 - 0.03 * spread * red - 0.12 * core * red;
       tmp.g *= 1 - 0.46 * spread * red - 0.34 * core * red + 0.08 * rim;
       tmp.b *= 1 - 0.44 * spread * red - 0.3 * core * red + 0.09 * rim;
+      if (g > 0.001) {
+        // Pinched skin blanches, with a faint red line where the jaws bite.
+        const d = Math.hypot(x - bx, y - by);
+        const pale = g * Math.exp(-Math.pow(d / 0.16, 2)) * edge, ring = g * Math.exp(-Math.pow((d - 0.1) / 0.05, 2)) * edge;
+        tmp.g += 0.08 * pale - 0.08 * ring; tmp.b += 0.08 * pale - 0.06 * ring;
+      }
       col.setXYZ(i, tmp.r, tmp.g, tmp.b);
     }
     pos.needsUpdate = uv.needsUpdate = col.needsUpdate = true;
     this.siteGeo.computeVertexNormals();
+    void t;
   }
 
   update(t: number) {
@@ -217,9 +271,10 @@ export class StingView {
     // Hand-posed parts on top of the clip.
     const L = lowerHead(t), open = jaws(t), sting = curl(t), p = pump(t), sc = scan(t);
     const B = this.bone;
-    B.ant_033?.rotateX(0.55 * L);
-    B.ant_038?.rotateZ(0.8 * open);
-    B.ant_039?.rotateZ(-0.8 * open);
+    const g = gripAt(t), draw = pullAt(t);
+    B.ant_033?.rotateX(0.55 * L - 0.2 * draw);
+    B.ant_038?.rotateZ(0.8 * open - 0.45 * g);
+    B.ant_039?.rotateZ(-0.8 * open + 0.45 * g);
     for (const n of ['ant_034', 'ant_036']) B[n]?.rotateY((n === 'ant_034' ? 1 : -1) * 0.35 * sc * Math.sin(t * 9));
     for (const n of ['ant_03', 'ant_04', 'ant_05']) B[n]?.rotateZ(-0.62 * sting);
     B.ant_06?.rotateZ(-0.3 * sting);
@@ -232,9 +287,18 @@ export class StingView {
       this.face.worldToLocal(this.tip);
     }
 
+    // Where the mandible points are, in the skin's frame.
+    this.face.updateWorldMatrix(true, false);
+    this.tipMid.set(0, 0, 0);
+    for (const m of this.mand) {
+      m.mesh.getVertexPosition(m.idx, this.world).applyMatrix4(m.mesh.matrixWorld);
+      this.tipMid.add(this.face.worldToLocal(this.world));
+    }
+    if (this.mand.length) this.tipMid.divideScalar(this.mand.length);
+
     // Skin reaction.
     const w = welt(t), site = this.weltAt;
-    this.swellSkin(w, site.x - PATCH_X, site.y, t);
+    this.swellSkin(w, g, t);
     const pm = pustule(t), lift = PATCH_Z + 0.002 + this.heightAt(w, 0) - 0.005;
     this.pimple.visible = pm > 0.001;
     this.pimple.position.set(site.x, site.y, lift);

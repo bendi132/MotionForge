@@ -49,6 +49,10 @@ export const scan = (t: number) => pulse(WALK_END - 0.5, WALK_END, 6.0, 6.6, t);
 export const lowerHead = (t: number) => pulse(5.6, 6.6, 11.2, 12.0, t);
 /** 0 shut, 1 wide open: opens to take hold, then shuts on the skin; opens again to let go. */
 export const jaws = (t: number) => pulse(6.0, 6.7, 6.85, 7.05, t) + pulse(11.0, 11.4, 11.8, 12.1, t);
+/** Mandibles holding a fold of skin. */
+export const grip = (t: number) => smooth(6.95, 7.2, t) * (1 - smooth(11.1, 11.7, t));
+/** Head draws back and up, drawing the pinched skin with it. */
+export const pull = (t: number) => pulse(7.3, 8.3, 10.8, 11.3, t);
 /** Abdomen curled under and forward. */
 export const curl = (t: number) => pulse(7.8, 9.0, 11.0, 11.9, t);
 /** Quick pumping of the abdomen while the venom goes in. */
