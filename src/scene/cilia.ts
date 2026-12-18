@@ -14,6 +14,11 @@ interface Rest {
   len: Float32Array;
 }
 
+const hash = (n: number) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
 function prepare(mesh: Mesh): Rest | null {
   const pos = mesh.geometry.getAttribute('position') as BufferAttribute;
   if (pos.count % 6) return null;
@@ -48,12 +53,16 @@ export function animateCilia(root: Object3D, time: number) {
       const i = v * 3;
       const bx = base[i], bz = base[i + 2];
       // Wave travels from the front (+x) to the back; a little sideways phase shift gives it a diagonal look.
-      const phase = time * 22 - bx * 16 - bz * 5;
+      // Each cilium gets its own small phase, strength and beat-rate offsets, and the whole fringe
+      // slowly speeds up and slows down, so the beat looks organic rather than mechanical.
+      const h1 = hash(Math.floor(v / 12)), h2 = hash(Math.floor(v / 12) + 977);
+      const rate = 20 + 4 * Math.sin(time * 0.9 + bx * 3) + 2.5 * h2;
+      const phase = time * rate - bx * 16 - bz * 5 + h1 * 1.6;
       const power = Math.sin(phase) + 0.35 * Math.sin(2 * phase + 0.8);
-      const k = s[v] * s[v] * len[v];
+      const k = s[v] * s[v] * len[v] * (0.65 + 0.7 * h1) * (0.85 + 0.3 * Math.sin(time * 0.7 + bz * 4));
       a[i] = rest[i] + k * 0.75 * power;
       a[i + 1] = rest[i + 1] + k * 0.18 * Math.cos(phase);
-      a[i + 2] = rest[i + 2];
+      a[i + 2] = rest[i + 2] + k * 0.12 * Math.sin(phase + 1.3);
     }
     attr.needsUpdate = true;
   });
