@@ -23,6 +23,7 @@ import { buildDiatom } from '../model/diatom';
 const assets0 = (_e: unknown, p: { assetId: string }) => state().assets.find((a) => a.id === p.assetId)?.kind === 'image';
 const propKey = (p: ProjectDoc['props'][number]) => `${p.id}:${p.assetId}:${p.flat ? 'F' : ''}:${p.bio ? JSON.stringify(p.bio) : ''}${p.diatom ? JSON.stringify(p.diatom) : ''}`;
 import { animateBio, bioFootprint, buildBio } from '../scene/organisms';
+import { animateCilia } from '../scene/cilia';
 import { buildHeightField, type HeightField } from '../scene/waterSim';
 import { currentPose } from '../animation/actions';
 import { computeDeltas } from '../rig/skeleton';
@@ -521,6 +522,7 @@ export class Engine {
         o.scale.setScalar(p.scale);
       }
       if (o.children[0] && o.children[0] instanceof Mesh && assets0(this, p)) o.children[0].scale.x = p.stretch ?? 1;
+      animateCilia(o, rest ? 0 : time);
       if (p.bio) {
         animateBio(o, rest ? 0 : time);
         o.updateMatrixWorld(true);
