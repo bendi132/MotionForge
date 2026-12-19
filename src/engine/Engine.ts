@@ -511,7 +511,8 @@ export class Engine {
       const p = doc.props.find((x) => x.id === o.userData.propId);
       if (!p) continue;
       o.visible = rest || !p.visible || (time >= p.visible.from && time <= p.visible.until);
-      const placed = !rest && p.keys?.length ? sampleModel({ ...doc.animation, modelKeys: p.keys }, time) : null;
+      const mt = p.moving ? Math.min(Math.max(time, p.moving.from), p.moving.until) : time;
+      const placed = !rest && p.keys?.length ? sampleModel({ ...doc.animation, modelKeys: p.keys }, mt) : null;
       if (placed) {
         o.position.set(...placed.position);
         o.quaternion.set(...placed.rotation).normalize();
@@ -522,9 +523,9 @@ export class Engine {
         o.scale.setScalar(p.scale);
       }
       if (o.children[0] && o.children[0] instanceof Mesh && assets0(this, p)) o.children[0].scale.x = p.stretch ?? 1;
-      animateCilia(o, rest ? 0 : time);
+      animateCilia(o, rest ? 0 : mt);
       if (p.bio) {
-        animateBio(o, rest ? 0 : time);
+        animateBio(o, rest ? 0 : mt);
         o.updateMatrixWorld(true);
         const s = o.scale.x;
         for (const f of bioFootprint(o)) {

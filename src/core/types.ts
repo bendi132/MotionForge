@@ -285,6 +285,8 @@ export interface SceneProp {
   stretch?: number;
   /** Keyframed movement of this object (same format as the main model's motion keys). */
   keys?: ModelKey[];
+  /** The object moves (follows its keys and plays its own animation) only between these seconds; before it waits at its first pose, after it stays where it stopped. Undefined means it moves the whole time. */
+  moving?: { from: number; until: number };
   /** Only shown between these seconds. Undefined means always. */
   visible?: { from: number; until: number };
 }

@@ -29,6 +29,25 @@ function VisibilitySection() {
   );
 }
 
+/** Limit how long an added object (for example a diatom) moves: it waits at the start and stops after the end time. */
+function MovingSection() {
+  useStore((s) => s.ui.motionTarget);
+  const target = motionTarget();
+  const duration = useStore((s) => s.doc.animation.duration);
+  const moving = useStore((s) => s.doc.props.find((p) => p.id === target)?.moving);
+  if (target === 'model') return null;
+  const set = (v: { from: number; until: number } | undefined) => state().edit((d) => ({ props: d.props.map((p) => (p.id === target ? { ...p, moving: v } : p)) }), 'moving');
+  const v = moving ?? { from: 0, until: duration };
+  return (
+    <Section title="Move only for a time (start / stop)">
+      <p className="hint">The chosen object follows its motion only between these seconds. Before the start it waits in its first pose; after the end it stays where it stopped (it keeps its cilia and other body movement only while moving). The object stays visible.</p>
+      <Slider label="Starts moving (s)" min={0} max={duration} step={0.1} digits={1} value={v.from} onChange={(from) => set({ ...v, from: Math.min(from, v.until) })} />
+      <Slider label="Stops moving (s)" min={0} max={duration} step={0.1} digits={1} value={v.until} onChange={(until) => set({ ...v, until: Math.max(until, v.from) })} />
+      {moving && <button className="danger" onClick={() => set(undefined)}>Move the whole time</button>}
+    </Section>
+  );
+}
+
 function FadeSection() {
   const fade = useStore((s) => s.doc.animation.fade);
   const materials = useStore((s) => s.model?.data.materials);
@@ -125,6 +144,7 @@ export function MotionPanel() {
         <p className="hint">Creates ordinary model keyframes over the whole animation length. Undo restores the previous motion.</p>
       </Section>
       <VisibilitySection />
+      <MovingSection />
       <FadeSection />
       <TravelSection />
     </>
